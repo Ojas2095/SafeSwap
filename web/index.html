@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SafeSwap — safety-first cross-chain swaps</title>
+<meta name="description" content="Swap across any two blockchains at the same time, or not at all. Open-source, safety-first, and anybody's hardware can run a swap." />
+
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --panel-2: #16161f;
+    --raise: #1a1a26;
+    --border: #1e1e2e;
+    --border-2: #2a2a3a;
+    --text: #e0e0e8;
+    --muted: #8888a0;
+    --faint: #5a5a70;
+    --brand: #f5e03a;
+    --brand-hi: #e8d030;
+    --accent: #2fd4ff;
+    --accent-dim: #1cb8db;
+    --safe: #34d399;
+    --danger: #fb7185;
+    --white: #f5f5fa;
+    --radius: 10px;
+    --radius-lg: 16px;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --maxw: 1120px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  /* faint atmosphere — one quiet layer, kept low so motion + accent carry */
+  body::before {
+    content: "";
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 18% -8%, rgba(47,212,255,0.10), transparent 60%),
+      radial-gradient(820px 480px at 88% 4%, rgba(245,224,58,0.07), transparent 55%);
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--white); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--muted);
+  }
+
+  /* ---- header ---- */
+  header { position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(10px); background: rgba(10,10,15,0.72);
+    border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; gap: 14px; height: 62px; }
+  .brandmark { display: flex; align-items: center; gap: 11px; font-weight: 700; letter-spacing: -0.01em; font-size: 17px; }
+  .brandmark b { color: var(--white); }
+  .brandmark .tld { color: var(--brand); }
+  .hex { width: 26px; height: 26px; display: block; }
+  .navspace { flex: 1; }
+  .nav-links { display: flex; gap: 22px; align-items: center; font-family: var(--mono); font-size: 13px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--text); }
+  .ghost {
+    font-family: var(--mono); font-size: 13px; padding: 8px 14px;
+    border: 1px solid var(--border-2); border-radius: 8px; color: var(--text);
+  }
+  .ghost:hover { border-color: var(--accent); color: var(--white); }
+  @media (max-width: 720px) { .nav-links { display: none; } }
+
+  /* ---- hero ---- */
+  .hero { padding: 64px 0 36px; position: relative; }
+  .hero-grid { display: grid; grid-template-columns: 1.02fr 1fr; gap: 44px; align-items: center; }
+  @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; gap: 30px; } }
+  h1 { font-size: clamp(38px, 5.6vw, 66px); line-height: 0.98; letter-spacing: -0.03em;
+    margin: 16px 0 0; font-weight: 760; color: var(--white); }
+  h1 .twochains { color: var(--accent); }
+  h1 .atomic { color: var(--brand); }
+  .lede { color: var(--muted); font-size: 18px; max-width: 30ch; margin: 18px 0 26px; }
+  .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--mono); font-size: 14px; font-weight: 600; cursor: pointer;
+    padding: 12px 20px; border-radius: 10px; border: 0; color: #0a0a0f; background: var(--brand);
+    transition: transform .12s ease, background .15s ease;
+  }
+  .btn:hover { background: var(--brand-hi); transform: translateY(-1px); }
+  .btn.alt { background: transparent; color: var(--text); border: 1px solid var(--border-2); }
+  .btn.alt:hover { border-color: var(--accent); color: var(--white); background: var(--raise); }
+
+  .stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg);
+    background: linear-gradient(180deg, #101019, #0c0c13); overflow: hidden; }
+  .stage canvas { display: block; width: 100%; height: 360px; }
+  .stage .legend { position: absolute; left: 14px; right: 14px; bottom: 12px;
+    display: flex; justify-content: space-between; font-family: var(--mono);
+    font-size: 11px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+  .stage .legend b { color: var(--accent); font-weight: 600; }
+  .stage .legend i { color: var(--brand); font-style: normal; font-weight: 600; }
+
+  /* ---- swap section ---- */
+  section { padding: 56px 0; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 26px; }
+  .sec-head h2 { font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.02em; margin: 6px 0 0; color: var(--white); font-weight: 720; }
+  .sec-head p { color: var(--muted); margin: 0; max-width: 46ch; }
+
+  .swap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .swap-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .leg { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .leg + .leg { margin-top: 6px; }
+  .leg-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
+  .leg-top label { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .bal { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .leg-row { display: flex; gap: 10px; align-items: center; }
+  select, .amount {
+    background: var(--bg); border: 1px solid var(--border-2); color: var(--text);
+    font-family: var(--mono); font-size: 15px; border-radius: 9px; padding: 11px 12px;
+  }
+  select { cursor: pointer; }
+  .selects { display: flex; gap: 8px; flex: 0 0 auto; }
+  .amount { flex: 1; min-width: 0; text-align: right; font-size: 22px; letter-spacing: -0.01em; }
+  .amount::placeholder { color: var(--faint); }
+  .chainpill { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .flip { display: flex; justify-content: center; margin: -2px 0; }
+  .flip button {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border-2);
+    background: var(--raise); color: var(--accent); cursor: pointer; font-size: 16px;
+    transition: transform .18s ease, border-color .15s;
+  }
+  .flip button:hover { border-color: var(--accent); transform: rotate(180deg); }
+
+  .quote { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
+    font-family: var(--mono); font-size: 13px; margin: 16px 2px 18px; color: var(--muted); }
+  .quote .v { color: var(--text); text-align: right; }
+  .quote .atomic-note { grid-column: 1 / -1; color: var(--safe); font-size: 12px;
+    border-top: 1px dashed var(--border-2); padding-top: 10px; margin-top: 4px; }
+
+  .swap-btn { width: 100%; font-size: 15px; padding: 15px; border-radius: 11px;
+    background: var(--accent); color: #06121a; }
+  .swap-btn:hover { background: #5fe0ff; }
+  .swap-btn:disabled { opacity: .55; cursor: default; transform: none; }
+  .risky { display: block; text-align: center; margin-top: 12px; font-family: var(--mono);
+    font-size: 12px; color: var(--faint); cursor: pointer; background: none; border: 0; width: 100%; }
+  .risky:hover { color: var(--danger); }
+
+  /* ---- gates ---- */
+  .gates h3 { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin: 2px 0 14px; }
+  .gate { display: grid; grid-template-columns: 26px 1fr; gap: 13px; align-items: start;
+    padding: 13px 0; border-top: 1px solid var(--border); }
+  .gate:first-of-type { border-top: 0; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-2);
+    display: grid; place-items: center; font-size: 12px; color: var(--faint); margin-top: 1px;
+    transition: all .25s ease; flex: 0 0 auto; }
+  .gate.run .dot { border-color: var(--accent); color: var(--accent); animation: spin 0.8s linear infinite; }
+  .gate.pass .dot { border-color: var(--safe); background: rgba(52,211,153,0.14); color: var(--safe); animation: none; }
+  .gate.fail .dot { border-color: var(--danger); background: rgba(251,113,133,0.14); color: var(--danger); animation: none; }
+  .gate .name { font-weight: 600; color: var(--text); font-size: 14.5px; }
+  .gate .what { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .gate.pass .what { color: var(--safe); }
+  .gate.fail .what { color: var(--danger); }
+  .gate .idx { font-family: var(--mono); color: var(--faint); font-size: 11px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .verdict { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius); font-family: var(--mono);
+    font-size: 13px; display: none; }
+  .verdict.ok { display: block; background: rgba(52,211,153,0.10); border: 1px solid rgba(52,211,153,0.4); color: var(--safe); }
+  .verdict.no { display: block; background: rgba(251,113,133,0.10); border: 1px solid rgba(251,113,133,0.4); color: var(--danger); }
+
+  /* ---- how it works ---- */
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 16px; }
+  .step .n { font-family: var(--mono); font-size: 12px; color: var(--brand); letter-spacing: .1em; }
+  .step h4 { margin: 12px 0 6px; font-size: 15px; color: var(--white); letter-spacing: -0.01em; }
+  .step p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .step.node { border-color: rgba(47,212,255,0.4); background: linear-gradient(180deg, rgba(47,212,255,0.06), var(--panel)); }
+  .step.node .n { color: var(--accent); }
+
+  /* ---- community ---- */
+  .build { background: linear-gradient(180deg, #101019, #0b0b12); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 36px; }
+  .build-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 36px; }
+  @media (max-width: 820px) { .build-grid { grid-template-columns: 1fr; gap: 26px; } }
+  .build h2 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.02em; margin: 8px 0 12px; color: var(--white); }
+  .build p { color: var(--muted); margin: 0 0 14px; }
+  .ways { display: grid; gap: 10px; }
+  .way { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start;
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; background: var(--panel); }
+  .way .tag { font-family: var(--mono); font-size: 11px; color: #0a0a0f; background: var(--brand);
+    padding: 3px 8px; border-radius: 6px; white-space: nowrap; align-self: start; }
+  .way.b .tag { background: var(--accent); }
+  .way.c .tag { background: var(--safe); }
+  .way .t { font-weight: 600; color: var(--text); font-size: 14px; }
+  .way .d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  /* ---- footer ---- */
+  footer { border-top: 1px solid var(--border); padding: 30px 0 50px; color: var(--faint);
+    font-family: var(--mono); font-size: 12.5px; }
+  .foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .status-chip { color: var(--brand); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <span class="brandmark">
+      <svg class="hex" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon points="50,4 91,27 91,73 50,96 9,73 9,27" fill="none" stroke="#f5e03a" stroke-width="5"/>
+        <polygon points="50,20 77,35 77,65 50,80 23,65 23,35" fill="none" stroke="#2fd4ff" stroke-width="4"/>
+        <polygon points="50,36 63,43 63,57 50,64 37,57 37,43" fill="#f5e03a"/>
+      </svg>
+      <span><b>SafeSwap</b><span class="tld"> ◇</span></span>
+    </span>
+    <span class="navspace"></span>
+    <nav class="nav-links">
+      <a href="#swap">swap</a>
+      <a href="#how">how it works</a>
+      <a href="#build">build with us</a>
+    </nav>
+    <a class="ghost" href="https://github.com/kcolbchain/SafeSwap">github ↗</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">open source · cross-chain · est. 2015</span>
+        <h1>Swap across <span class="twochains">two chains</span> — <span class="atomic">at once, or not at all.</span></h1>
+        <p class="lede">A safety-first swap that locks both chains together and refuses the trade when the route, the peg, or the price looks wrong. Anyone's hardware can run it.</p>
+        <div class="hero-cta">
+          <button class="btn" onclick="document.getElementById('swap').scrollIntoView({behavior:'smooth'})">Try a swap</button>
+          <button class="btn alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">See how it works</button>
+        </div>
+      </div>
+      <div class="stage">
+        <canvas id="rails" width="520" height="360" aria-label="Animation: two blockchains exchanging a token in the same step"></canvas>
+        <div class="legend"><span><b>chain A</b> locks</span><span>atomic settle</span><span><i>chain B</i> locks</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SWAP -->
+  <section id="swap">
+    <div class="sec-head">
+      <span class="eyebrow">01 — the swap</span>
+    </div>
+    <div class="sec-head" style="margin-top:-14px">
+      <div><h2>Seamless on the surface. Paranoid underneath.</h2>
+      <p>Pick two chains and a token on each. Every swap runs five safety gates before a single coin moves.</p></div>
+    </div>
+
+    <div class="swap-grid">
+      <!-- swap card -->
+      <div class="card">
+        <div class="leg">
+          <div class="leg-top"><label>You send</label><span class="bal mono" id="balFrom">balance 4.20</span></div>
+          <div class="leg-row">
+            <div class="selects">
+              <select id="chainFrom" aria-label="From chain"></select>
+              <select id="tokFrom" aria-label="From token"></select>
+            </div>
+            <input class="amount" id="amtFrom" inputmode="decimal" placeholder="0.0" value="1.0" />
+          </div>
+        </div>
+
+        <div class="flip"><button id="flip" title="Flip direction" aria-label="Flip direction">⇅</button></div>
+
+        <div class="leg">
+          <div class="leg-top"><label>You receive</label><span class="chainpill mono" id="routeNote">routed private</span></div>
+          <div class="leg-row">
+            <div class="selects">
+              <select id="chainTo" aria-label="To chain"></select>
+              <select id="tokTo" aria-label="To token"></select>
+            </div>
+            <input class="amount" id="amtTo" placeholder="0.0" value="" readonly aria-readonly="true" />
+          </div>
+        </div>
+
+        <div class="quote">
+          <span>rate</span><span class="v" id="qRate">—</span>
+          <span>max slippage</span><span class="v" id="qSlip">0.50%</span>
+          <span>network fee (both legs)</span><span class="v" id="qFee">—</span>
+          <span class="atomic-note" id="qAtomic">◇ atomic — both chains settle together, or neither does.</span>
+        </div>
+
+        <button class="btn swap-btn" id="doSwap">Swap safely</button>
+        <button class="risky" id="risky">▸ show me an unsafe swap getting blocked</button>
+      </div>
+
+      <!-- safety gates -->
+      <div class="card gates" id="gates">
+        <h3>Safety gates · run before any coin moves</h3>
+        <div class="gate" data-g="0"><span class="dot">1</span><div><div class="name">Simulate the fill</div><div class="what" id="g0">Model the trade end-to-end and show what you actually receive.</div></div></div>
+        <div class="gate" data-g="1"><span class="dot">2</span><div><div class="name">Depeg guard</div><div class="what" id="g1">Check every stablecoin leg against its peg. Off-peg → stop.</div></div></div>
+        <div class="gate" data-g="2"><span class="dot">3</span><div><div class="name">Slippage cap</div><div class="what" id="g2">Refuse to fill worse than your limit. No surprise price.</div></div></div>
+        <div class="gate" data-g="3"><span class="dot">4</span><div><div class="name">Private route</div><div class="what" id="g3">Route off the public mempool. No sandwich, no front-run.</div></div></div>
+        <div class="gate" data-g="4"><span class="dot">5</span><div><div class="name">Atomic settle</div><div class="what" id="g4">Lock both chains. Release together, or refund both.</div></div></div>
+        <div class="verdict" id="verdict"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how">
+    <div class="sec-head">
+      <div><span class="eyebrow">02 — the mechanism</span>
+      <h2>How two chains swap at the same time</h2>
+      <p>A swap is an intent, not a leap of faith. Here's the path every trade takes — and why no single chain ever holds your funds alone.</p></div>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="n">01</div><h4>You sign an intent</h4><p>What you have, what you want, and your limits — price, slippage, deadline. You sign; you don't send.</p></div>
+      <div class="step"><div class="n">02</div><h4>Gates run</h4><p>Simulate, depeg-check, slippage-cap, private-route. Any gate can veto before funds move.</p></div>
+      <div class="step"><div class="n">03</div><h4>Both chains lock</h4><p>A solver escrows your funds on chain A and the counter-funds on chain B — at the same block height.</p></div>
+      <div class="step"><div class="n">04</div><h4>Atomic release</h4><p>One proof releases both legs in the same step. If either side fails, both escrows refund. You can't be half-swapped.</p></div>
+      <div class="step node"><div class="n">05</div><h4>Anyone is the solver</h4><p>That solver is just software. Run it on your hardware, fill other people's swaps, earn the fee. The network is everyone's machines.</p></div>
+    </div>
+  </section>
+
+  <!-- BUILD WITH US -->
+  <section id="build">
+    <div class="build">
+      <div class="build-grid">
+        <div>
+          <span class="eyebrow">03 — open source</span>
+          <h2>Build it with us</h2>
+          <p>SafeSwap is a public good, not a product with a moat. The safety gates, the atomic settlement, the solver — all open, all auditable. We need builders who'd rather a swap fail safe than fill fast.</p>
+          <p>Every change ships the same way: tests green, security checks pass, and a maintainer vote. Safety isn't a feature here — it's the merge gate.</p>
+          <div class="hero-cta">
+            <a class="btn" href="https://github.com/kcolbchain/SafeSwap">Read the repo ↗</a>
+            <a class="btn alt" href="https://github.com/kcolbchain/SafeSwap/issues">Good first issues ↗</a>
+          </div>
+        </div>
+        <div class="ways">
+          <div class="way a"><span class="tag">run a node</span><div><div class="t">Become a solver</div><div class="d">Run the solver on your machine and fill swaps for others. The more nodes, the more liquidity, the safer the network.</div></div></div>
+          <div class="way b"><span class="tag">add a chain</span><div><div class="t">Write a chain adapter</div><div class="d">One semantic-versioned module per chain. Add yours without touching anyone else's routes.</div></div></div>
+          <div class="way c"><span class="tag">harden a gate</span><div><div class="t">Sharpen the safety gates</div><div class="d">A better depeg oracle, a tighter MEV route, a fuzz suite. The gates are where the value lives.</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>SafeSwap — a <a href="https://kcolbchain.com">kcolbchain</a> project (est. 2015)</span>
+    <span class="status-chip">status: v0 — building the safety orchestrator first</span>
+    <span>MIT · swap at your own risk, but never alone</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- data ----
+  var CHAINS = ["Ethereum", "Base", "Arbitrum", "Optimism", "Polygon", "Solana"];
+  var TOKENS = ["ETH", "USDC", "USDT", "DAI", "WBTC"];
+  var PRICE = { ETH: 3400, WBTC: 96000, USDC: 1, USDT: 1, DAI: 1 };
+  var STABLE = { USDC: 1, USDT: 1, DAI: 1 };
+
+  function opt(v) { var o = document.createElement("option"); o.value = v; o.textContent = v; return o; }
+  function fill(sel, arr, def) { arr.forEach(function (v) { sel.appendChild(opt(v)); }); sel.value = def; }
+  var $ = function (id) { return document.getElementById(id); };
+
+  var chainFrom = $("chainFrom"), tokFrom = $("tokFrom"), chainTo = $("chainTo"), tokTo = $("tokTo");
+  fill(chainFrom, CHAINS, "Ethereum"); fill(tokFrom, TOKENS, "ETH");
+  fill(chainTo, CHAINS, "Base"); fill(tokTo, TOKENS, "USDC");
+
+  var amtFrom = $("amtFrom"), amtTo = $("amtTo");
+
+  function quote() {
+    var a = parseFloat(amtFrom.value) || 0;
+    var pf = PRICE[tokFrom.value], pt = PRICE[tokTo.value];
+    var usd = a * pf;
+    var fee = usd * 0.001; // 0.1% across both legs
+    var out = (usd - fee) / pt;
+    amtTo.value = a > 0 ? out.toLocaleString(undefined, { maximumFractionDigits: out < 10 ? 6 : 2 }) : "";
+    $("qRate").textContent = "1 " + tokFrom.value + " ≈ " + (pf / pt).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + tokTo.value;
+    $("qFee").textContent = a > 0 ? "$" + fee.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
+    $("routeNote").textContent = chainFrom.value + " → " + chainTo.value;
+  }
+  ["input", "change"].forEach(function (e) {
+    [amtFrom, chainFrom, tokFrom, chainTo, tokTo].forEach(function (el) { el.addEventListener(e, quote); });
+  });
+  $("flip").addEventListener("click", function () {
+    var c = chainFrom.value, t = tokFrom.value;
+    chainFrom.value = chainTo.value; tokFrom.value = tokTo.value;
+    chainTo.value = c; tokTo.value = t;
+    quote();
+  });
+  quote();
+
+  // ---- safety gate sequence ----
+  var GATES = document.querySelectorAll("#gates .gate");
+  var verdict = $("verdict");
+  var busy = false;
+
+  var PASS = [
+    "Modeled. You receive what's shown — no hidden spread.",
+    "All stablecoin legs are on peg (±0.1%).",
+    "Locked at 0.50%. It won't fill any worse.",
+    "Sent through a private relay. Unsandwichable.",
+    "Both chains escrowed and released in one step."
+  ];
+
+  function setGate(i, cls) {
+    var g = GATES[i];
+    g.classList.remove("run", "pass", "fail");
+    if (cls) g.classList.add(cls);
+    var dot = g.querySelector(".dot");
+    if (cls === "pass") dot.textContent = "✓";
+    else if (cls === "fail") dot.textContent = "✕";
+    else if (cls === "run") dot.textContent = "";
+    else dot.textContent = String(i + 1);
+  }
+  function resetGates() {
+    verdict.className = "verdict";
+    for (var i = 0; i < GATES.length; i++) { setGate(i, null); GATES[i].querySelector(".what").textContent = defaultWhat[i]; }
+  }
+  var defaultWhat = [];
+  GATES.forEach(function (g, i) { defaultWhat[i] = g.querySelector(".what").textContent; });
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, reduce ? 60 : ms); }); }
+
+  function run(unsafe) {
+    if (busy) return;
+    busy = true;
+    var btn = $("doSwap"); btn.disabled = true;
+    resetGates();
+    var failAt = unsafe ? 1 : -1; // depeg guard catches the unsafe one
+    (async function () {
+      for (var i = 0; i < GATES.length; i++) {
+        setGate(i, "run");
+        await wait(560);
+        if (i === failAt) {
+          setGate(i, "fail");
+          GATES[i].querySelector(".what").textContent = "USDT slipped to $0.971 — off peg. Swap aborted, nothing moved.";
+          verdict.className = "verdict no";
+          verdict.textContent = "✕ Blocked. A leg was depegging — your funds never left your wallet. This is the point.";
+          break;
+        } else {
+          setGate(i, "pass");
+          GATES[i].querySelector(".what").textContent = PASS[i];
+        }
+      }
+      if (failAt === -1) {
+        pulseSwap();
+        verdict.className = "verdict ok";
+        verdict.textContent = "✓ Swapped. " + amtFrom.value + " " + tokFrom.value + " on " + chainFrom.value +
+          " → " + amtTo.value + " " + tokTo.value + " on " + chainTo.value + ", settled atomically.";
+      }
+      btn.disabled = false; busy = false;
+    })();
+  }
+  $("doSwap").addEventListener("click", function () { run(false); });
+  $("risky").addEventListener("click", function () { run(true); });
+
+  // ---- canvas: two chains swapping simultaneously ----
+  var cv = $("rails"), ctx = cv.getContext("2d");
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var W, H;
+  function resize() {
+    var r = cv.getBoundingClientRect();
+    W = r.width; H = r.height || 360;
+    cv.width = W * DPR; cv.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize(); window.addEventListener("resize", resize);
+
+  var t0 = 0, swaps = [], lastSpawn = -9999, manual = false;
+
+  function spawn() {
+    // a bound pair: token leaves A→center→B while counter leaves B→center→A, in lockstep
+    swaps.push({ start: t0, dur: 2600 });
+  }
+  function pulseSwap() { manual = true; spawn(); }
+
+  function hex(cx, cy, r, rot, stroke, fill, lw) {
+    ctx.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var a = rot + i * Math.PI / 3;
+      var x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+  }
+
+  function rail(x, color, phase) {
+    // vertical chain of blocks, gently drifting upward
+    var bw = 30, bh = 16, gap = 11, n = Math.ceil(H / (bh + gap)) + 2;
+    var drift = ((t0 / 36) + phase) % (bh + gap);
+    for (var i = 0; i < n; i++) {
+      var y = H - i * (bh + gap) + drift - 26;
+      var alpha = 0.10 + 0.5 * Math.max(0, 1 - Math.abs(y - H / 2) / (H * 0.7));
+      ctx.globalAlpha = alpha;
+      roundRect(x - bw / 2, y - bh / 2, bw, bh, 4);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  function token(x, y, r, color) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+    g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+  }
+
+  function frame(ts) {
+    if (!t0) t0 = ts;
+    var now = ts - 0; t0 = ts;
+    // we use ts as absolute clock
+    ctx.clearRect(0, 0, W, H);
+
+    var xA = W * 0.17, xB = W * 0.83, cx = W * 0.5, cy = H * 0.5;
+
+    rail(xA, "rgba(47,212,255,0.85)", 0);
+    rail(xB, "rgba(245,224,58,0.85)", 13);
+
+    // connecting baseline
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = "#2a2a3a"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xA, cy); ctx.lineTo(xB, cy); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // center core hexagon (the SafeSwap atomic point)
+    var pulse = 1 + 0.06 * Math.sin(ts / 600);
+    hex(cx, cy, 26 * pulse, ts / 3000, "rgba(245,224,58,0.5)", null, 2);
+    hex(cx, cy, 16 * pulse, -ts / 2400, "rgba(47,212,255,0.7)", null, 2);
+    hex(cx, cy, 7, ts / 1800, null, "#f5e03a");
+
+    // auto-spawn a demo swap periodically
+    if (ts - lastSpawn > (reduce ? 100000 : 3400)) { lastSpawn = ts; swaps.push({ start: ts, dur: 2600 }); }
+
+    for (var i = swaps.length - 1; i >= 0; i--) {
+      var s = swaps[i];
+      var p = (ts - s.start) / s.dur;
+      if (p >= 1) { swaps.splice(i, 1); continue; }
+      var e = ease(p);
+      // leg 1: A -> center -> B   ; leg 2: B -> center -> A  (lockstep = same p)
+      var committed = p > 0.5;
+      var ax, ay, bx, by;
+      if (p < 0.5) { // travel to center (locking)
+        var k = e / ease(0.5);
+        ax = xA + (cx - xA) * k; bx = xB + (cx - xB) * k;
+      } else { // release from center to opposite chain
+        var k2 = (e - ease(0.5)) / (1 - ease(0.5));
+        ax = cx + (xB - cx) * k2; bx = cx + (xA - cx) * k2;
+      }
+      ay = cy; by = cy;
+
+      // atomic bind line between the two tokens — green once committed
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = committed ? "#34d399" : "#5a5a70";
+      ctx.lineWidth = committed ? 2 : 1;
+      ctx.setLineDash(committed ? [] : [4, 4]);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+      token(ax, ay, 6, "#2fd4ff");
+      token(bx, by, 6, "#f5e03a");
+
+      // "lock" flash at center on commit
+      if (Math.abs(p - 0.5) < 0.03) {
+        ctx.globalAlpha = 0.8; token(cx, cy, 11, "#34d399"); ctx.globalAlpha = 1;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  if (reduce) {
+    // static composed frame
+    requestAnimationFrame(function (ts) { t0 = ts; frame(ts); });
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

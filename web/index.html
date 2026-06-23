@@ -446,35 +446,58 @@
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, reduce ? 60 : ms); }); }
 
-  function run(unsafe) {
-    if (busy) return;
-    busy = true;
-    var btn = $("doSwap"); btn.disabled = true;
-    resetGates();
-    var failAt = unsafe ? 1 : -1; // depeg guard catches the unsafe one
-    (async function () {
-      for (var i = 0; i < GATES.length; i++) {
-        setGate(i, "run");
-        await wait(560);
-        if (i === failAt) {
-          setGate(i, "fail");
-          GATES[i].querySelector(".what").textContent = "USDT slipped to $0.971 — off peg. Swap aborted, nothing moved.";
-          verdict.className = "verdict no";
-          verdict.textContent = "✕ Blocked. A leg was depegging — your funds never left your wallet. This is the point.";
-          break;
-        } else {
-          setGate(i, "pass");
-          GATES[i].querySelector(".what").textContent = PASS[i];
-        }
+  // Animate the orchestrator's real gate results (from POST /api/swap).
+  async function animateBackend(data) {
+    for (var i = 0; i < data.gates.length; i++) {
+      setGate(i, "run"); await wait(520);
+      var g = data.gates[i];
+      setGate(i, g.passed ? "pass" : "fail");
+      GATES[i].querySelector(".what").textContent = g.detail;
+      if (!g.passed) {
+        verdict.className = "verdict no";
+        verdict.textContent = "✕ Blocked at “" + g.name + "”. Your funds never left your wallet — that's the point.";
+        return;
       }
-      if (failAt === -1) {
-        pulseSwap();
-        verdict.className = "verdict ok";
-        verdict.textContent = "✓ Swapped. " + amtFrom.value + " " + tokFrom.value + " on " + chainFrom.value +
-          " → " + amtTo.value + " " + tokTo.value + " on " + chainTo.value + ", settled atomically.";
+    }
+    pulseSwap();
+    verdict.className = "verdict ok";
+    verdict.textContent = "✓ " + ((data.settlement && data.settlement.detail) || "Swapped — settled atomically.");
+  }
+
+  // Fallback when no backend is present (e.g. the static preview).
+  async function animateLocal(unsafe) {
+    var failAt = unsafe ? 1 : -1;
+    for (var i = 0; i < GATES.length; i++) {
+      setGate(i, "run"); await wait(520);
+      if (i === failAt) {
+        setGate(i, "fail");
+        GATES[i].querySelector(".what").textContent = "USDC at $0.971 — off peg. Swap aborted; nothing moved.";
+        verdict.className = "verdict no";
+        verdict.textContent = "✕ Blocked. A leg was depegging — your funds never left your wallet. That's the point.";
+        return;
       }
-      btn.disabled = false; busy = false;
-    })();
+      setGate(i, "pass"); GATES[i].querySelector(".what").textContent = PASS[i];
+    }
+    pulseSwap();
+    verdict.className = "verdict ok";
+    verdict.textContent = "✓ Swapped. " + amtFrom.value + " " + tokFrom.value + " on " + chainFrom.value +
+      " → " + amtTo.value + " " + tokTo.value + " on " + chainTo.value + ", settled atomically.";
+  }
+
+  async function run(unsafe) {
+    if (busy) return; busy = true;
+    var btn = $("doSwap"); btn.disabled = true; resetGates();
+    var body = { from_chain: chainFrom.value, from_token: tokFrom.value,
+      amount: parseFloat(amtFrom.value) || 0, to_chain: chainTo.value,
+      to_token: tokTo.value, max_slippage_bps: 50, demo: unsafe ? "unsafe" : "" };
+    var data = null;
+    try {
+      var res = await fetch("/api/swap", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (res.ok) data = await res.json();
+    } catch (e) { /* no backend — use local fallback */ }
+    if (data && data.gates) { await animateBackend(data); } else { await animateLocal(unsafe); }
+    btn.disabled = false; busy = false;
   }
   $("doSwap").addEventListener("click", function () { run(false); });
   $("risky").addEventListener("click", function () { run(true); });

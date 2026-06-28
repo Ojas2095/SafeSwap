@@ -249,6 +249,131 @@
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   }
+
+  /* ---- light theme (settings: theme = light) ---- */
+  :root[data-theme="light"] {
+    --bg: #f6f7fb;
+    --panel: #ffffff;
+    --panel-2: #f1f2f8;
+    --raise: #e9ebf3;
+    --border: #dfe1ec;
+    --border-2: #c8cbdb;
+    --text: #1a1c28;
+    --muted: #555a72;
+    --faint: #8a8fa8;
+    --brand: #d9c413;
+    --brand-hi: #c2af10;
+    --accent: #0a8fb5;
+    --accent-dim: #097a9c;
+    --white: #0b0d16;
+  }
+  :root[data-theme="light"] body::before {
+    background:
+      radial-gradient(900px 520px at 18% -8%, rgba(10,143,181,0.08), transparent 60%),
+      radial-gradient(820px 480px at 88% 4%, rgba(217,196,19,0.07), transparent 55%);
+  }
+  :root[data-theme="light"] header { background: rgba(246,247,251,0.82); }
+  :root[data-theme="light"] .wallet-btn { color: #0a0a0f; }
+  :root[data-theme="light"] .stage { background: linear-gradient(180deg, #eef0f7, #e6e8f2); }
+  :root[data-theme="light"] .build,
+  :root[data-theme="light"] .step.node { background: linear-gradient(180deg, #f4f5fb, #ffffff); }
+
+  /* ---- login control (header) ---- */
+  .login-btn {
+    font-family: var(--mono); font-size: 13px; cursor: pointer;
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-2);
+    color: var(--text); background: transparent; display: inline-flex; align-items: center; gap: 8px;
+    transition: border-color .15s ease, color .15s ease, transform .12s ease, background .15s ease;
+  }
+  .login-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--white); transform: translateY(-1px); }
+  .login-btn[hidden] { display: none; }
+  .login-btn.authed { border-color: var(--safe); }
+  .login-btn.authed:hover { border-color: var(--danger); }
+  .login-btn .wdot { width: 7px; height: 7px; border-radius: 50%; background: var(--safe); flex: 0 0 auto; }
+  .login-btn .sep { color: var(--faint); }
+  .login-btn .signout { color: var(--muted); }
+  .login-btn.authed:hover .signout { color: var(--danger); }
+
+  /* ---- tabs ---- */
+  .tabs { margin-top: 8px; }
+  .tablist {
+    display: flex; gap: 4px; border-bottom: 1px solid var(--border);
+    padding: 0; margin: 0 0 8px;
+  }
+  .tab {
+    font-family: var(--mono); font-size: 13px; letter-spacing: .04em; cursor: pointer;
+    background: none; border: 0; border-bottom: 2px solid transparent;
+    color: var(--muted); padding: 12px 16px; margin-bottom: -1px;
+    transition: color .15s ease, border-color .15s ease;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--white); border-bottom-color: var(--accent); }
+  .tab[aria-selected="true"] { color: var(--white); }
+  .tabpanel { padding-top: 16px; }
+  .tabpanel[hidden] { display: none; }
+
+  /* ---- history ---- */
+  .hist-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .hist-toolbar h2 { font-size: clamp(22px, 3vw, 30px); margin: 0; color: var(--white); letter-spacing: -0.02em; }
+  .hist-refresh {
+    font-family: var(--mono); font-size: 13px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--border-2); border-radius: 8px; color: var(--text); background: transparent;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .hist-refresh:hover:not(:disabled) { border-color: var(--accent); color: var(--white); }
+  .hist-refresh:disabled { color: var(--faint); cursor: default; }
+  .hist-refresh .ricon { display: inline-block; }
+  .hist-refresh.spinning .ricon { animation: spin 0.8s linear infinite; }
+  .hist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .hist-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px;
+  }
+  .hist-route { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); }
+  .hist-arrow { color: var(--accent); }
+  .hist-chains { color: var(--faint); font-size: 12px; margin-top: 3px; }
+  .hist-meta { display: flex; align-items: center; gap: 14px; }
+  .hist-status { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--muted); }
+  .hist-status-settled { color: var(--safe); border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.10); }
+  .hist-status-blocked,
+  .hist-status-failed { color: var(--danger); border-color: rgba(251,113,133,0.4); background: rgba(251,113,133,0.10); }
+  .hist-status-pending { color: var(--accent); border-color: rgba(47,212,255,0.4); }
+  .hist-time { color: var(--faint); font-size: 12px; }
+  .hist-empty {
+    text-align: center; color: var(--muted); font-family: var(--mono); font-size: 14px;
+    border: 1px dashed var(--border-2); border-radius: var(--radius-lg); padding: 48px 20px;
+  }
+  .hist-empty .he-sub { display: block; color: var(--faint); font-size: 12px; margin-top: 8px; }
+
+  /* ---- settings ---- */
+  .settings-grid { display: grid; gap: 18px; max-width: 620px; }
+  .set-row {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px;
+  }
+  .set-row .set-label { display: block; font-weight: 600; color: var(--text); font-size: 14.5px; }
+  .set-row .set-hint { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+  .set-row select, .set-row input[type="number"] {
+    background: var(--bg); border: 1px solid var(--border-2); color: var(--text);
+    font-family: var(--mono); font-size: 14px; border-radius: 9px; padding: 10px 12px; min-width: 160px;
+  }
+  .set-bps { display: inline-flex; align-items: center; gap: 8px; }
+  .set-bps .unit { font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  .chains { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chain-chip {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+    font-family: var(--mono); font-size: 13px; color: var(--text);
+    border: 1px solid var(--border-2); border-radius: 999px; padding: 7px 13px;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .chain-chip:hover { border-color: var(--accent); }
+  .chain-chip input { accent-color: var(--accent); margin: 0; }
+  .chain-chip:has(input:checked) { border-color: var(--accent); background: rgba(47,212,255,0.08); }
+  .set-reset {
+    font-family: var(--mono); font-size: 13px; padding: 9px 16px; cursor: pointer; justify-self: start;
+    border: 1px solid var(--border-2); border-radius: 8px; color: var(--muted); background: transparent;
+  }
+  .set-reset:hover { border-color: var(--danger); color: var(--danger); }
 </style>
 </head>
 <body>
@@ -271,9 +396,10 @@
     </nav>
     <a class="ghost" href="https://github.com/kcolbchain/SafeSwap">github ↗</a>
     <div class="wallet" id="wallet">
-      <button class="wallet-btn" id="walletBtn" type="button" aria-haspopup="true" aria-expanded="false">Connect wallet</button>
+      <button class="wallet-btn" id="walletBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="wallet.connect">Connect wallet</button>
       <div class="wallet-menu" id="walletMenu" role="menu" aria-label="Choose a wallet"></div>
     </div>
+    <button class="login-btn" id="loginBtn" type="button" hidden data-state="in" data-i18n="auth.signin">Sign in</button>
   </div>
 </header>
 
@@ -298,7 +424,17 @@
     </div>
   </section>
 
-  <!-- SWAP -->
+  <!-- TABS: Swap | History | Settings -->
+  <div class="tabs">
+    <div class="tablist" id="tablist" role="tablist" aria-label="SafeSwap views">
+      <button class="tab active" id="tab-swap" role="tab" type="button" aria-selected="true" aria-controls="panel-swap" tabindex="0" data-i18n="tab.swap">Swap</button>
+      <button class="tab" id="tab-history" role="tab" type="button" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-i18n="tab.history">History</button>
+      <button class="tab" id="tab-settings" role="tab" type="button" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-i18n="tab.settings">Settings</button>
+    </div>
+  </div>
+
+  <!-- SWAP PANEL -->
+  <div class="tabpanel" id="panel-swap" role="tabpanel" aria-labelledby="tab-swap" tabindex="0">
   <section id="swap">
     <div class="sec-head">
       <span class="eyebrow">01 — the swap</span>
@@ -397,6 +533,66 @@
       </div>
     </div>
   </section>
+  </div><!-- /panel-swap -->
+
+  <!-- HISTORY PANEL -->
+  <div class="tabpanel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="0" hidden>
+    <section>
+      <div class="hist-toolbar">
+        <h2 data-i18n="history.title">Swap history</h2>
+        <button class="hist-refresh" id="historyRefresh" type="button" data-i18n-label="history.refresh">
+          <span class="ricon" aria-hidden="true">⟳</span><span data-i18n="history.refresh">Refresh</span>
+        </button>
+      </div>
+      <div class="hist-empty" id="historyEmpty">
+        <span data-i18n="history.empty">No swaps yet</span>
+        <span class="he-sub" data-i18n="history.empty.sub">Your completed swaps will show up here.</span>
+      </div>
+      <ul class="hist-list" id="historyList" hidden></ul>
+    </section>
+  </div><!-- /panel-history -->
+
+  <!-- SETTINGS PANEL -->
+  <div class="tabpanel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
+    <section>
+      <div class="sec-head" style="margin-bottom:8px">
+        <div><h2 style="font-size:clamp(22px,3vw,30px);margin:0" data-i18n="settings.title">Settings</h2></div>
+      </div>
+      <div class="settings-grid">
+        <div class="set-row">
+          <label class="set-label" for="setSlippage" data-i18n="settings.slippage">Default max slippage</label>
+          <p class="set-hint" data-i18n="settings.slippage.hint">Refuse to fill any worse than this. Basis points (50 = 0.50%).</p>
+          <span class="set-bps">
+            <input type="number" id="setSlippage" min="0" max="5000" step="1" inputmode="numeric" value="50" />
+            <span class="unit">bps</span>
+          </span>
+        </div>
+
+        <div class="set-row">
+          <span class="set-label" data-i18n="settings.chains">Preferred chains</span>
+          <p class="set-hint" data-i18n="settings.chains.hint">Surface these chains first when you pick a route.</p>
+          <div class="chains" id="setChains"></div>
+        </div>
+
+        <div class="set-row">
+          <label class="set-label" for="setTheme" data-i18n="settings.theme">Theme</label>
+          <p class="set-hint" data-i18n="settings.theme.hint">Switch between dark and light. Applies immediately.</p>
+          <select id="setTheme">
+            <option value="dark" data-i18n="settings.theme.dark">Dark</option>
+            <option value="light" data-i18n="settings.theme.light">Light</option>
+          </select>
+        </div>
+
+        <div class="set-row">
+          <label class="set-label" for="setLocale" data-i18n="settings.language">Language</label>
+          <p class="set-hint" data-i18n="settings.language.hint">Interface language. Applies immediately.</p>
+          <select id="setLocale"></select>
+        </div>
+
+        <button class="set-reset" id="setReset" type="button" data-i18n="settings.reset">Reset to defaults</button>
+      </div>
+    </section>
+  </div><!-- /panel-settings -->
 </main>
 
 <footer>
@@ -498,6 +694,7 @@
     pulseSwap();
     verdict.className = "verdict ok";
     verdict.textContent = "✓ " + ((data.settlement && data.settlement.detail) || "Swapped — settled atomically.");
+    recordSwap("settled"); // hand off to the app shell (history); no-op if absent
   }
 
   // Fallback when no backend is present (e.g. the static preview).
@@ -518,6 +715,23 @@
     verdict.className = "verdict ok";
     verdict.textContent = "✓ Swapped. " + amtFrom.value + " " + tokFrom.value + " on " + chainFrom.value +
       " → " + amtTo.value + " " + tokTo.value + " on " + chainTo.value + ", settled atomically.";
+    recordSwap("settled"); // hand off to the app shell (history); no-op if absent
+  }
+
+  // Bridge to the app shell's history store (web/app.js sets window.SafeSwapOnSwap).
+  // Optional: when the shell isn't loaded this is a harmless no-op.
+  function recordSwap(status) {
+    try {
+      if (typeof window.SafeSwapOnSwap === "function") {
+        window.SafeSwapOnSwap({
+          fromChain: chainFrom.value, fromToken: tokFrom.value,
+          toChain: chainTo.value, toToken: tokTo.value,
+          amountIn: parseFloat(amtFrom.value) || 0,
+          amountOut: parseFloat(String(amtTo.value).replace(/,/g, "")) || 0,
+          status: status
+        });
+      }
+    } catch (e) { /* never let history recording break a completed swap */ }
   }
 
   async function run(unsafe) {
@@ -810,6 +1024,16 @@
   watchProviders(function (list) { providers = list; renderButton(); renderMenu(); }, window);
   renderButton();
   renderMenu();
+
+  // When the wallet connects/disconnects, let the app shell re-evaluate the
+  // "Sign in" control (it only appears once a wallet is connected).
+  wallet.subscribe(function () {
+    if (typeof window.SafeSwapAuthRender === "function") window.SafeSwapAuthRender();
+  });
 </script>
+
+<!-- App shell: tabs (Swap | History | Settings), login (SIWE), settings, i18n.
+     Plain ES module; degrades gracefully when web/lib/* modules are absent. -->
+<script type="module" src="./app.js"></script>
 </body>
 </html>

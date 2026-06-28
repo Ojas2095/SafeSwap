@@ -80,6 +80,38 @@
   .ghost:hover { border-color: var(--accent); color: var(--white); }
   @media (max-width: 720px) { .nav-links { display: none; } }
 
+  /* ---- connect wallet (header) ---- */
+  .wallet { position: relative; }
+  .wallet-btn {
+    font-family: var(--mono); font-size: 13px; cursor: pointer;
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-2);
+    color: #0a0a0f; background: var(--brand); display: inline-flex; align-items: center; gap: 8px;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  }
+  .wallet-btn:hover:not(:disabled) { background: var(--brand-hi); transform: translateY(-1px); }
+  .wallet-btn.connected { background: transparent; color: var(--text); border-color: var(--safe); }
+  .wallet-btn.connected:hover { border-color: var(--accent); color: var(--white); background: var(--raise); }
+  .wallet-btn:disabled { background: transparent; color: var(--faint); border-color: var(--border); cursor: default; }
+  .wallet-btn .wdot { width: 7px; height: 7px; border-radius: 50%; background: var(--safe); flex: 0 0 auto; }
+  .wallet-menu {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; min-width: 220px;
+    background: var(--panel-2); border: 1px solid var(--border-2); border-radius: 10px;
+    padding: 6px; display: none; box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  }
+  .wallet-menu.open { display: block; }
+  .wallet-menu .mtitle { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--faint); padding: 6px 10px 8px; }
+  .wallet-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    font-family: var(--sans); font-size: 14px; color: var(--text); cursor: pointer;
+    background: none; border: 0; border-radius: 7px; padding: 9px 10px;
+  }
+  .wallet-item:hover { background: var(--raise); }
+  .wallet-item img { width: 20px; height: 20px; border-radius: 5px; flex: 0 0 auto; }
+  .wallet-item .wc { color: var(--accent); }
+  .wallet-empty { font-family: var(--mono); font-size: 12px; color: var(--faint); padding: 10px; }
+  @media (max-width: 720px) { .wallet-menu { right: 0; } }
+
   /* ---- hero ---- */
   .hero { padding: 64px 0 36px; position: relative; }
   .hero-grid { display: grid; grid-template-columns: 1.02fr 1fr; gap: 44px; align-items: center; }
@@ -238,6 +270,10 @@
       <a href="#build">build with us</a>
     </nav>
     <a class="ghost" href="https://github.com/kcolbchain/SafeSwap">github ↗</a>
+    <div class="wallet" id="wallet">
+      <button class="wallet-btn" id="walletBtn" type="button" aria-haspopup="true" aria-expanded="false">Connect wallet</button>
+      <div class="wallet-menu" id="walletMenu" role="menu" aria-label="Choose a wallet"></div>
+    </div>
   </div>
 </header>
 
@@ -490,6 +526,12 @@
     var body = { from_chain: chainFrom.value, from_token: tokFrom.value,
       amount: parseFloat(amtFrom.value) || 0, to_chain: chainTo.value,
       to_token: tokTo.value, max_slippage_bps: 50, demo: unsafe ? "unsafe" : "" };
+    // Module #7: attach the connected wallet address if one is present.
+    // Stays optional — the swap works with no wallet (account omitted).
+    try {
+      var acct = window.SafeSwapWallet && window.SafeSwapWallet.getAccount();
+      if (acct) body.account = acct;
+    } catch (e) { /* no wallet module — ignore */ }
     var data = null;
     try {
       var res = await fetch("/api/swap", { method: "POST",
@@ -636,6 +678,138 @@
     requestAnimationFrame(frame);
   }
 })();
+</script>
+
+<!-- Module #7: connect any wallet (EIP-6963 discovery + connect + sign).
+     Plain ES module, no bundler. Degrades gracefully with no wallet present. -->
+<script type="module">
+  import wallet, { discoverProviders, watchProviders, shortenAddress, connectWalletConnect } from "./wallet.js";
+
+  // Expose the shared handle so the swap flow (inline script above) can read
+  // window.SafeSwapWallet.getAccount() when building its POST body.
+  window.SafeSwapWallet = wallet;
+
+  var btn = document.getElementById("walletBtn");
+  var menu = document.getElementById("walletMenu");
+  var root = document.getElementById("wallet");
+  var providers = [];
+
+  function shortAddr(a) { return shortenAddress(a); }
+
+  function closeMenu() {
+    menu.classList.remove("open");
+    btn.setAttribute("aria-expanded", "false");
+  }
+  function openMenu() {
+    if (!providers.length) return; // nothing to choose — button shows the state
+    menu.classList.add("open");
+    btn.setAttribute("aria-expanded", "true");
+  }
+
+  function renderButton() {
+    if (wallet.isConnected()) {
+      btn.classList.add("connected");
+      btn.disabled = false;
+      btn.innerHTML = '<span class="wdot"></span>' + shortAddr(wallet.getAccount());
+      btn.title = wallet.getAccount();
+    } else if (providers.length) {
+      btn.classList.remove("connected");
+      btn.disabled = false;
+      btn.textContent = "Connect wallet";
+      btn.title = "";
+    } else {
+      // Graceful no-wallet state.
+      btn.classList.remove("connected");
+      btn.disabled = true;
+      btn.textContent = "No wallet found";
+      btn.title = "Install a browser wallet (e.g. MetaMask) to connect.";
+    }
+  }
+
+  function renderMenu() {
+    menu.innerHTML = "";
+    var title = document.createElement("div");
+    title.className = "mtitle";
+    title.textContent = providers.length ? "Choose a wallet" : "No wallet detected";
+    menu.appendChild(title);
+
+    if (!providers.length) {
+      var empty = document.createElement("div");
+      empty.className = "wallet-empty";
+      empty.textContent = "No injected wallet found.";
+      menu.appendChild(empty);
+    }
+
+    providers.forEach(function (p) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "wallet-item";
+      item.setAttribute("role", "menuitem");
+      if (p.info && p.info.icon) {
+        var img = document.createElement("img");
+        img.src = p.info.icon; img.alt = "";
+        item.appendChild(img);
+      }
+      var label = document.createElement("span");
+      label.textContent = (p.info && p.info.name) || "Wallet";
+      item.appendChild(label);
+      item.addEventListener("click", function () { pick(p); });
+      menu.appendChild(item);
+    });
+
+    // WalletConnect entry — placeholder; surfaces the documented TODO cleanly.
+    var wc = document.createElement("button");
+    wc.type = "button";
+    wc.className = "wallet-item";
+    wc.setAttribute("role", "menuitem");
+    var wcl = document.createElement("span");
+    wcl.className = "wc";
+    wcl.textContent = "WalletConnect (coming soon)";
+    wc.appendChild(wcl);
+    wc.addEventListener("click", function () {
+      connectWalletConnect().catch(function (e) {
+        wcl.textContent = "WalletConnect — not wired yet";
+        console.info("[SafeSwap] " + e.message);
+      });
+    });
+    menu.appendChild(wc);
+  }
+
+  async function pick(p) {
+    closeMenu();
+    try {
+      await wallet.connect(p.provider);
+    } catch (e) {
+      // User rejected, or wallet errored. Stay graceful.
+      console.info("[SafeSwap] wallet connect cancelled: " + (e && e.message));
+    }
+    renderButton();
+  }
+
+  // Keep the button live as accounts/chains change inside the wallet.
+  wallet.subscribe(function () { renderButton(); });
+
+  btn.addEventListener("click", function () {
+    if (wallet.isConnected()) {
+      // Quick disconnect (local) on click when connected.
+      wallet.disconnect();
+      renderButton();
+      return;
+    }
+    if (menu.classList.contains("open")) { closeMenu(); }
+    else { renderMenu(); openMenu(); }
+  });
+
+  document.addEventListener("click", function (e) {
+    if (root && !root.contains(e.target)) closeMenu();
+  });
+
+  // Initial EIP-6963 discovery. Wallets answer synchronously; we also keep
+  // watching so wallets that init after first paint still appear.
+  providers = discoverProviders(window);
+  watchProviders(function (list) { providers = list; renderButton(); renderMenu(); }, window);
+  renderButton();
+  renderMenu();
 </script>
 </body>
 </html>

@@ -3,6 +3,10 @@
 The orchestrator runs them in order and stops at the first failure — a blocked
 swap leaves the wallet untouched. New gates implement the same shape and register
 in GATES; the pipeline is a list, not a hardcode.
+
+Gates read live state through injected clients on `ctx["clients"]` (a dict with
+keys `price`, `depeg`, `route`, `escrow`). The orchestrator wires the Mock* set
+by default, so the v0 behavior is preserved.
 """
 from dataclasses import dataclass
 
@@ -25,13 +29,14 @@ def simulate_gate(intent, ctx) -> GateResult:
 
 
 def depeg_gate(intent, ctx) -> GateResult:
-    prices, tol = ctx["prices"], ctx.get("peg_tol", 0.005)
+    depeg = ctx["clients"]["depeg"]
+    tol = ctx.get("peg_tol", 0.005)
     legs = [t for t in (intent.from_token, intent.to_token) if t in STABLES]
     for t in legs:
-        dev = abs(prices[t] - 1.0)
+        dev = depeg.deviation(t)
         if dev > tol:
             return GateResult("depeg", False,
-                              f"{t} at ${prices[t]:.3f} — off peg by {dev * 100:.1f}%. Swap aborted; nothing moved.")
+                              f"{t} off peg by {dev * 100:.1f}%. Swap aborted; nothing moved.")
     if legs:
         return GateResult("depeg", True, "Every stablecoin leg is on peg (±0.5%).")
     return GateResult("depeg", True, "No stablecoin legs — peg risk doesn't apply.")
@@ -46,12 +51,16 @@ def slippage_gate(intent, ctx) -> GateResult:
 
 
 def private_route_gate(intent, ctx) -> GateResult:
-    return GateResult("private-route", True, "Routed off the public mempool — unsandwichable.")
+    route = ctx["clients"]["route"]
+    if route.is_private(intent):
+        return GateResult("private-route", True, "Routed off the public mempool — unsandwichable.")
+    return GateResult("private-route", False,
+                      "No private route available — order would hit the public mempool, sandwichable. Aborted.")
 
 
 def atomic_gate(intent, ctx) -> GateResult:
-    supported = ctx["supported_chains"]
-    missing = [c for c in (intent.from_chain, intent.to_chain) if c not in supported]
+    escrow = ctx["clients"]["escrow"]
+    missing = [c for c in (intent.from_chain, intent.to_chain) if not escrow.supports(c)]
     if missing:
         return GateResult("atomic-settle", False,
                           f"No escrow on {', '.join(missing)} yet — can't guarantee both-or-neither.")

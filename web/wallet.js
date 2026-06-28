@@ -10,8 +10,11 @@
 //   3. signIntent(typedData)        — sign a SafeSwap intent via
 //      eth_signTypedData_v4 (EIP-712).
 //
-// There is also a documented WalletConnect v2 *placeholder* (connectWalletConnect)
-// so the connect surface is uniform; wiring a real relay is a TODO (see below).
+// It also wires REAL WalletConnect v2 (connectWalletConnect): the
+// @walletconnect/ethereum-provider package is pulled from a CDN as an ES module
+// at call time, EthereumProvider.init() opens the QR modal, and the resulting
+// EIP-1193 provider is fed straight into the same connect() path — so account,
+// chainId, live events, and signIntent all work over WalletConnect too.
 //
 // The page must keep working with NO wallet installed: discoverProviders()
 // returns [] and the header button shows "No wallet found" (see index.html).
@@ -30,9 +33,26 @@
 //   5. `window.SafeSwapWallet.getAccount()` in the console returns the address
 //      (or null); the swap POST body then carries `account` (see index.html).
 //
+//   6. WalletConnect: in the wallet menu, click the "WalletConnect" item.
+//      - If no projectId is set (window.SAFESWAP_WC_PROJECT_ID is empty), the
+//        flow does NOT throw to the page — it rejects with the actionable
+//        message "Set a WalletConnect projectId …" which the menu surfaces.
+//      - With a projectId set (see the TODO below), a QR modal appears. Scan it
+//        with a mobile wallet (or pick a desktop wallet); on approval the header
+//        button shows the connected address and a swap can be signed over WC.
+//
+// SETTING THE PROJECT ID (one-time, manual): WalletConnect requires a free
+// projectId from https://cloud.walletconnect.com (now Reown). Either:
+//   (a) add  <script>window.SAFESWAP_WC_PROJECT_ID = "your_id_here";</script>
+//       to web/index.html BEFORE the module script, or
+//   (b) set it from the devtools console:  window.SAFESWAP_WC_PROJECT_ID = "…"
+//       then re-open the wallet menu.
+//
 // Automated (Node, headless) test lives in the module's test harness
 // (wallet.test.mjs): stubs `window` + a mock EIP-1193 provider and exercises
-// discoverProviders / connect / signIntent / the WalletConnect stub.
+// discoverProviders / connect / signIntent / the WalletConnect projectId guard
+// (the real relay handshake needs a browser + a live projectId, so it is only
+// covered by the manual test above).
 // -------------------------------------------------------------------------
 
 "use strict";
@@ -244,36 +264,171 @@ export function createWallet() {
   };
 }
 
+// ===========================================================================
+// WalletConnect v2 — REAL integration (no build step).
+//
+// We load @walletconnect/ethereum-provider straight from a CDN as an ES module
+// at call time. SafeSwap is intentionally no-bundler, so a dynamic import() of a
+// pre-bundled ESM build (esm.sh resolves the package's transitive deps for us)
+// is the equivalent of a <script type="module"> tag — it works for the locally
+// served app without npm/webpack. The provider it returns is EIP-1193, so it
+// flows straight into createWallet().connect() — account, chainId, live
+// accountsChanged/chainChanged events, and signIntent (eth_signTypedData_v4) all
+// "just work" over WalletConnect with zero extra code.
+//
+// Alternative, if you prefer a literal <script> tag in index.html instead of the
+// dynamic import below (e.g. CSP that disallows esm.sh): add
+//   <script src="https://unpkg.com/@walletconnect/ethereum-provider@2/dist/index.umd.js"></script>
+// which sets window.WalletConnectEthereumProvider; this module will use that
+// global automatically if present (see loadEthereumProvider()).
+// ===========================================================================
+
+// Pinned, browser-ready ESM build. esm.sh bundles the transitive deps and
+// serves a real ES module exporting { EthereumProvider }.
+const WC_CDN_ESM =
+  "https://esm.sh/@walletconnect/ethereum-provider@2.23.10";
+
+// SafeSwap's supported EVM chains for the WC session (mainnet + the L2s shown in
+// the swap UI). Solana isn't EIP-155, so it's intentionally omitted here.
+//   Ethereum=1, Optimism=10, Polygon=137, Base=8453, Arbitrum One=42161
+const WC_OPTIONAL_CHAINS = [1, 10, 137, 8453, 42161];
+
+const WC_METADATA = {
+  name: "SafeSwap",
+  description: "Safety-first cross-chain swaps",
+  // url should match the serving origin in production; locally this is fine.
+  url: typeof location !== "undefined" ? location.origin : "https://safeswap.local",
+  icons: ["https://avatars.githubusercontent.com/u/37784886"],
+};
+
 /**
- * WalletConnect v2 — PLACEHOLDER (documented stub).
+ * Read the WalletConnect Cloud projectId from the page.
  *
- * WalletConnect needs a relay + a projectId from https://cloud.walletconnect.com
- * and the @walletconnect/ethereum-provider package. We can't pull that in without
- * a build step / CDN, and SafeSwap is intentionally no-bundler. The intended flow,
- * for whoever wires it:
+ * TODO (owner, one-time): get a free projectId from
+ *   https://cloud.walletconnect.com   (WalletConnect Cloud / Reown)
+ * and expose it as `window.SAFESWAP_WC_PROJECT_ID` BEFORE this module loads
+ * (e.g. an inline <script> in index.html), or set it at runtime from devtools.
  *
- *   import { EthereumProvider } from "@walletconnect/ethereum-provider";
- *   const wcProvider = await EthereumProvider.init({
- *     projectId: "<TODO: your WalletConnect Cloud projectId>",
- *     chains: [1],                       // TODO: SafeSwap's supported chain ids
- *     showQrModal: true,                 // renders the pairing QR for mobile wallets
- *     // relayUrl: "wss://relay.walletconnect.com",  // TODO: default relay
- *   });
- *   await wcProvider.connect();          // user scans the QR
- *   return wallet.connect(wcProvider);   // wcProvider is EIP-1193 — reuse connect()
- *
- * Until that lands, calling this throws a clear, actionable error so the UI can
- * fall back to injected (EIP-6963) wallets.
- *
- * @returns {Promise<never>}
+ * @param {Window} [win]
+ * @returns {string} the projectId, or "" when unset.
  */
-export function connectWalletConnect(/* { wallet, projectId } = {} */) {
-  return Promise.reject(
-    new Error(
-      "WalletConnect v2 is not implemented yet — TODO: add a projectId + relay " +
-        "(see connectWalletConnect in wallet.js). Use an injected wallet for now."
-    )
-  );
+export function getWalletConnectProjectId(win) {
+  const w = resolveWin(win);
+  const id = w && w.SAFESWAP_WC_PROJECT_ID;
+  return typeof id === "string" ? id.trim() : "";
+}
+
+/**
+ * Non-throwing status for the connect UI. Lets the menu render the right label
+ * ("Set a WalletConnect projectId" vs "WalletConnect") without a try/catch.
+ *
+ * @param {Window} [win]
+ * @returns {{ available: boolean, label: string, reason: string }}
+ */
+export function walletConnectStatus(win) {
+  const projectId = getWalletConnectProjectId(win);
+  if (!projectId) {
+    return {
+      available: false,
+      label: "Set a WalletConnect projectId",
+      reason:
+        "Set a WalletConnect projectId — get one free at " +
+        "https://cloud.walletconnect.com and assign window.SAFESWAP_WC_PROJECT_ID.",
+    };
+  }
+  return { available: true, label: "WalletConnect", reason: "" };
+}
+
+// Memoize the dynamically-imported EthereumProvider constructor.
+let _ethereumProviderPromise = null;
+
+/**
+ * Load the EthereumProvider constructor: prefer a UMD global if a <script> tag
+ * already provided one, otherwise dynamic-import the CDN ESM build.
+ * @returns {Promise<Function>} the EthereumProvider class.
+ */
+function loadEthereumProvider() {
+  // (a) UMD global path — if index.html added the <script src=…umd.js> tag.
+  const g = resolveWin();
+  if (g) {
+    const fromGlobal =
+      (g.WalletConnectEthereumProvider &&
+        (g.WalletConnectEthereumProvider.EthereumProvider ||
+          g.WalletConnectEthereumProvider)) ||
+      g.EthereumProvider;
+    if (typeof fromGlobal === "function" || (fromGlobal && fromGlobal.init)) {
+      return Promise.resolve(fromGlobal);
+    }
+  }
+  // (b) Dynamic ESM import from the CDN (default path, no build step).
+  if (!_ethereumProviderPromise) {
+    _ethereumProviderPromise = import(/* @vite-ignore */ WC_CDN_ESM)
+      .then((mod) => {
+        const EP = mod.EthereumProvider || (mod.default && mod.default.EthereumProvider) || mod.default;
+        if (!EP || typeof EP.init !== "function") {
+          throw new Error("Loaded WalletConnect module has no EthereumProvider.init");
+        }
+        return EP;
+      })
+      .catch((err) => {
+        _ethereumProviderPromise = null; // allow a retry on next click
+        throw new Error(
+          "Failed to load WalletConnect from CDN (" + WC_CDN_ESM + "): " +
+            (err && err.message ? err.message : err)
+        );
+      });
+  }
+  return _ethereumProviderPromise;
+}
+
+/**
+ * Connect via WalletConnect v2 (real).
+ *
+ * Loads @walletconnect/ethereum-provider, initializes it with the page's
+ * projectId, opens the QR / wallet-picker modal (showQrModal), waits for the
+ * user to approve in their wallet, then hands the EIP-1193 provider to the
+ * shared wallet handle's connect() — so the rest of the app (button label, live
+ * events, signIntent) treats it exactly like an injected wallet.
+ *
+ * Called with no args by index.html. If the projectId is unset it REJECTS with
+ * an actionable message (it never throws synchronously), so the UI can show
+ * "Set a WalletConnect projectId" and fall back to injected wallets.
+ *
+ * @param {{ wallet?: object, projectId?: string, win?: Window }} [opts]
+ * @returns {Promise<{account: string, chainId: string, provider: object}>}
+ */
+export async function connectWalletConnect(opts = {}) {
+  const win = opts.win;
+  const handle = opts.wallet || wallet; // default: the shared module handle
+  const projectId = opts.projectId || getWalletConnectProjectId(win);
+
+  if (!projectId) {
+    // Actionable, non-throwing-to-caller: a rejected promise the UI can catch.
+    throw new Error(
+      "Set a WalletConnect projectId — get one free at " +
+        "https://cloud.walletconnect.com (Reown) and assign it to " +
+        "window.SAFESWAP_WC_PROJECT_ID before loading wallet.js."
+    );
+  }
+
+  const EthereumProvider = await loadEthereumProvider();
+
+  const wcProvider = await EthereumProvider.init({
+    projectId,
+    metadata: WC_METADATA,
+    // Pre-2.x asked for `chains`; v2 prefers optionalChains so the wallet can
+    // approve any subset it supports without the session failing outright.
+    optionalChains: WC_OPTIONAL_CHAINS,
+    optionalMethods: ["eth_sendTransaction", "personal_sign", "eth_signTypedData_v4"],
+    optionalEvents: ["chainChanged", "accountsChanged", "disconnect"],
+    showQrModal: true, // renders the pairing QR / wallet picker for the user
+  });
+
+  // Opens the modal and resolves once the wallet approves the session. The
+  // returned provider is EIP-1193, so connect() does eth_requestAccounts +
+  // eth_chainId and wires the live-event listeners for us.
+  await wcProvider.connect();
+  return handle.connect(wcProvider);
 }
 
 // A shared default handle. index.html attaches this to window.SafeSwapWallet so

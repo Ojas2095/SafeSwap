@@ -6,3 +6,15 @@ __pycache__/
 .DS_Store
 .venv/
 venv/
+
+# Env / secrets — never commit a real key
+.env
+.env.*
+!.env.example
+
+# Foundry
+out/
+cache/
+broadcast/
+lib/
+node_modules/

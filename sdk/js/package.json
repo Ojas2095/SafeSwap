@@ -1,0 +1,39 @@
+{
+  "name": "@safeswap/sdk",
+  "version": "0.0.1",
+  "description": "Tiny TypeScript SDK for the local SafeSwap API — quote and swap an intent against a running SafeSwap server.",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "safeswap",
+    "swap",
+    "cross-chain",
+    "defi",
+    "sdk"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kcolbchain/SafeSwap"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

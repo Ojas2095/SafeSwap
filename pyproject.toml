@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "safeswap"
+version = "0.0.1"
+description = "A safety-first cross-chain swap orchestrator — every swap is both legs or neither."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["swap", "cross-chain", "defi", "safety", "orchestrator"]
+authors = [{ name = "SafeSwap" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+# Pure stdlib — zero runtime dependencies.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/kcolbchain/SafeSwap"
+Repository = "https://github.com/kcolbchain/SafeSwap"
+
+# `safeswap` on the PATH starts the local app (run.py exposes main()).
+[project.scripts]
+safeswap = "run:main"
+
+[tool.hatch.version]
+# Version is declared statically above; keep hatch from trying to source it.
+path = "safeswap/__init__.py"
+
+# ---- build targets --------------------------------------------------------
+
+[tool.hatch.build.targets.wheel]
+# The importable library. The top-level run.py/server.py entry modules ship in
+# the sdist (below); the wheel installs the package plus the console script.
+packages = ["safeswap"]
+include = ["run.py", "server.py"]
+
+[tool.hatch.build.targets.sdist]
+# Source distribution carries everything needed to run the app locally.
+include = [
+    "safeswap/",
+    "server.py",
+    "run.py",
+    "web/",
+    "README.md",
+    "ARCHITECTURE.md",
+    "tests/",
+]

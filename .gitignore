@@ -12,9 +12,9 @@ venv/
 .env.*
 !.env.example
 
-# Foundry
-out/
-cache/
-broadcast/
-lib/
+# Foundry (repo-root only — must not match web/lib, etc.)
+/out/
+/cache/
+/broadcast/
+/lib/
 node_modules/

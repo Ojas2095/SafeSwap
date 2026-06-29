@@ -1,0 +1,19 @@
+{
+  "name": "@safeswap/web",
+  "version": "0.0.1",
+  "private": true,
+  "description": "SafeSwap web client — zero-framework vanilla ES modules. The kcolbchain wallet core (BIP-39/32 HD, AES-GCM keystore, chain-adapter registry) lives in lib/wallet.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node lib/wallet/core.test.mjs",
+    "test:wallet": "node lib/wallet/core.test.mjs"
+  },
+  "devDependencies": {
+    "@noble/hashes": "^1.4.0",
+    "@noble/secp256k1": "^2.1.0",
+    "@noble/ed25519": "^2.1.0",
+    "@scure/bip32": "^1.4.0",
+    "@scure/bip39": "^1.3.0"
+  }
+}

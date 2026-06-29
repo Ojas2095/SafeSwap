@@ -187,6 +187,36 @@ core changes. That is the whole point of the adapter model.
 
 No other agent's files need to change to add a chain.
 
+### EVM-compatible networks are *data*, not new code (the LUX case)
+
+A chain whose execution layer is an **EVM** (Ethereum, or an Avalanche-fork
+C-Chain like **LUX Network**) needs **no new signing code at all** — the
+`evm.js` adapter already produces the right address format and EIP-1559
+envelope. Such a network is registered as a row of *metadata* in
+`web/lib/wallet/chains.js`:
+
+```js
+lux: {
+  id: "lux",
+  name: "Lux Mainnet (C-Chain)",
+  family: "evm",            // routes through evm.js
+  chainId: 96369,           // testnet is 96368
+  nativeCurrency: { name: "Lux", symbol: "LUX", decimals: 18 },
+  rpcUrls: ["https://api.lux.network/ext/bc/C/rpc"],   // placeholder
+  blockExplorerUrls: ["https://explore.lux.network"],
+}
+```
+
+`chains.js` then builds a core `ChainAdapter` for the entry
+(`chainAdapterFor`) that reuses `evm.addressFromPublicKey` /`evm.sign`, and
+**injects the chain's `chainId` into every transaction before signing** so the
+signed EIP-1559 envelope is bound to that network (LUX `96369`) and can't be
+replayed elsewhere. `registerChain(registry, "lux")` /
+`registerAllEvmChains(registry)` wire those adapters into the core registry, so
+`wallet.getAddress("lux")` and `wallet.signTransaction("lux", tx)` work. EVM
+networks share BIP-44 coin-type 60, so a single derived account holds the same
+address on Ethereum and on LUX. Covered by `web/lib/wallet/lux.test.mjs`.
+
 ---
 
 ## 5. The "flavours" menu (interop only)

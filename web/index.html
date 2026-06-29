@@ -6,6 +6,29 @@
 <title>SafeSwap — safety-first cross-chain swaps</title>
 <meta name="description" content="Swap across any two blockchains at the same time, or not at all. Open-source, safety-first, and anybody's hardware can run a swap." />
 
+<!--
+  Wallet crypto import map (Module: kcolbchain wallet — shell wiring).
+  Maps the BARE specifiers used by the trusted wallet core (web/lib/wallet/*)
+  to pinned esm.sh URLs so the browser resolves them with NO bundler / NO build.
+  Node tests resolve the same bare specifiers from web/node_modules (npm i).
+  Versions are PINNED on purpose — an unpinned "@latest" is a supply-chain risk
+  for the one place we trust most (key derivation + signing). See web/lib/wallet/README.md.
+-->
+<script type="importmap">
+{
+  "imports": {
+    "@noble/hashes": "https://esm.sh/@noble/hashes@1.5.0?bundle",
+    "@noble/hashes/": "https://esm.sh/@noble/hashes@1.5.0/",
+    "@noble/hashes/sha3": "https://esm.sh/@noble/hashes@1.5.0/sha3?bundle",
+    "@noble/secp256k1": "https://esm.sh/@noble/secp256k1@2.1.0?bundle",
+    "@noble/ed25519": "https://esm.sh/@noble/ed25519@2.1.0?bundle",
+    "@scure/bip32": "https://esm.sh/@scure/bip32@1.4.0?bundle",
+    "@scure/bip39": "https://esm.sh/@scure/bip39@1.4.0?bundle",
+    "@scure/bip39/": "https://esm.sh/@scure/bip39@1.4.0/"
+  }
+}
+</script>
+
 <style>
   :root {
     --bg: #0a0a0f;
@@ -374,6 +397,82 @@
     border: 1px solid var(--border-2); border-radius: 8px; color: var(--muted); background: transparent;
   }
   .set-reset:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ---- wallet tab (kcolbchain wallet) ---- */
+  .wt-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .wt-grid { grid-template-columns: 1fr; } }
+  .wt-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .wt-card h3 { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin: 2px 0 14px; }
+  .wt-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .wt-btn {
+    font-family: var(--mono); font-size: 13px; font-weight: 600; cursor: pointer;
+    padding: 11px 16px; border-radius: 9px; border: 1px solid var(--border-2);
+    color: var(--text); background: var(--raise);
+    transition: border-color .15s ease, color .15s ease, background .15s ease, transform .12s ease;
+  }
+  .wt-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--white); transform: translateY(-1px); }
+  .wt-btn:disabled { opacity: .5; cursor: default; transform: none; }
+  .wt-btn.primary { background: var(--brand); color: #0a0a0f; border-color: var(--brand); }
+  .wt-btn.primary:hover:not(:disabled) { background: var(--brand-hi); }
+  .wt-import { display: grid; gap: 8px; margin: 6px 0 14px; }
+  .wt-import[hidden] { display: none; }
+  .wt-import textarea {
+    width: 100%; min-height: 78px; resize: vertical; background: var(--bg);
+    border: 1px solid var(--border-2); color: var(--text); border-radius: 9px;
+    font-family: var(--mono); font-size: 13px; padding: 11px 12px; line-height: 1.6;
+  }
+  .wt-import .wt-import-row { display: flex; gap: 8px; }
+  .wt-mnemonic {
+    background: var(--bg); border: 1px dashed var(--border-2); border-radius: var(--radius);
+    padding: 14px; margin: 4px 0 14px; display: none;
+  }
+  .wt-mnemonic.show { display: block; }
+  .wt-mnemonic .wt-warn { font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--danger); margin-bottom: 10px; }
+  .wt-words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 520px) { .wt-words { grid-template-columns: repeat(2, 1fr); } }
+  .wt-word { font-family: var(--mono); font-size: 13px; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; }
+  .wt-word b { color: var(--faint); font-weight: 400; margin-right: 7px; user-select: none; }
+  .wt-addr { display: grid; gap: 12px; }
+  .wt-addr-row { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; }
+  .wt-addr-row .wt-chain { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .wt-addr-row .wt-chain .name { font-weight: 600; color: var(--text); font-size: 14px; }
+  .wt-addr-row .wt-chain .path { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .wt-addr-row .val { display: flex; align-items: center; gap: 10px; }
+  .wt-addr-row code { font-family: var(--mono); font-size: 12.5px; color: var(--accent);
+    word-break: break-all; flex: 1; min-width: 0; }
+  .wt-copy {
+    font-family: var(--mono); font-size: 11px; cursor: pointer; flex: 0 0 auto;
+    padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border-2);
+    color: var(--muted); background: transparent;
+  }
+  .wt-copy:hover { border-color: var(--accent); color: var(--white); }
+  .wt-empty { font-family: var(--mono); font-size: 13px; color: var(--faint);
+    border: 1px dashed var(--border-2); border-radius: var(--radius); padding: 28px 18px; text-align: center; }
+  .wt-status { font-family: var(--mono); font-size: 12px; margin-top: 6px; min-height: 16px; }
+  .wt-status.err { color: var(--danger); }
+  .wt-status.ok { color: var(--safe); }
+  .wt-note {
+    font-family: var(--mono); font-size: 12px; color: var(--faint);
+    background: rgba(245,224,58,0.05); border: 1px solid var(--border-2);
+    border-left: 3px solid var(--brand); border-radius: 8px; padding: 12px 14px; margin-top: 14px;
+  }
+  .wt-flavours { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .wt-flavour {
+    display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px;
+  }
+  .wt-flavour .ttl { font-weight: 600; color: var(--text); font-size: 14px; }
+  .wt-flavour .desc { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+  .wt-flavour a.lnk { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+  .wt-flavour .badge { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--faint); border: 1px solid var(--border-2); border-radius: 999px; padding: 2px 8px; }
+  .wt-disclaimer {
+    font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+    margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-2); line-height: 1.6;
+  }
 </style>
 </head>
 <body>
@@ -430,6 +529,7 @@
       <button class="tab active" id="tab-swap" role="tab" type="button" aria-selected="true" aria-controls="panel-swap" tabindex="0" data-i18n="tab.swap">Swap</button>
       <button class="tab" id="tab-history" role="tab" type="button" aria-selected="false" aria-controls="panel-history" tabindex="-1" data-i18n="tab.history">History</button>
       <button class="tab" id="tab-settings" role="tab" type="button" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-i18n="tab.settings">Settings</button>
+      <button class="tab" id="tab-wallet" role="tab" type="button" aria-selected="false" aria-controls="panel-wallet" tabindex="-1" data-i18n="tab.wallet">Wallet</button>
     </div>
   </div>
 
@@ -593,6 +693,79 @@
       </div>
     </section>
   </div><!-- /panel-settings -->
+
+  <!-- WALLET PANEL (kcolbchain wallet — create / import, derived addresses, flavours) -->
+  <div class="tabpanel" id="panel-wallet" role="tabpanel" aria-labelledby="tab-wallet" tabindex="0" hidden>
+    <section>
+      <div class="sec-head" style="margin-bottom:8px">
+        <div>
+          <span class="eyebrow" data-i18n="wallet.eyebrow">04 — your keys</span>
+          <h2 style="font-size:clamp(22px,3vw,30px);margin:6px 0 0" data-i18n="wallet.title">A wallet you fully own</h2>
+          <p style="color:var(--muted);margin:6px 0 0;max-width:54ch" data-i18n="wallet.subtitle">Create or import a 12-word recovery phrase. Keys are derived and held in this tab only — they never touch the swap UI or any server.</p>
+        </div>
+      </div>
+
+      <div class="wt-grid">
+        <!-- create / import + derived addresses -->
+        <div class="wt-card">
+          <h3 data-i18n="wallet.section.keys">Recovery phrase</h3>
+
+          <div class="wt-actions">
+            <button class="wt-btn primary" id="wtCreate" type="button" data-i18n="wallet.create">Create new wallet</button>
+            <button class="wt-btn" id="wtImportToggle" type="button" data-i18n="wallet.importToggle">Import existing</button>
+            <button class="wt-btn" id="wtForget" type="button" hidden data-i18n="wallet.forget">Forget</button>
+          </div>
+
+          <div class="wt-import" id="wtImport" hidden>
+            <textarea id="wtMnemonicInput" spellcheck="false" autocomplete="off" autocapitalize="none"
+              placeholder="word1 word2 word3 … (12 or 24 words)" aria-label="Recovery phrase to import"></textarea>
+            <div class="wt-import-row">
+              <button class="wt-btn primary" id="wtImportGo" type="button" data-i18n="wallet.importGo">Import</button>
+              <button class="wt-btn" id="wtImportCancel" type="button" data-i18n="common.cancel">Cancel</button>
+            </div>
+          </div>
+
+          <!-- freshly created phrase, shown once for the user to write down -->
+          <div class="wt-mnemonic" id="wtMnemonicReveal" aria-live="polite">
+            <div class="wt-warn" data-i18n="wallet.writeDown">Write these 12 words down. Anyone with them owns the wallet.</div>
+            <div class="wt-words" id="wtWords"></div>
+            <div class="wt-actions" style="margin-top:12px;margin-bottom:0">
+              <button class="wt-btn" id="wtCopyMnemonic" type="button" data-i18n="wallet.copyPhrase">Copy phrase</button>
+              <button class="wt-btn" id="wtHideMnemonic" type="button" data-i18n="wallet.hidePhrase">I've saved it — hide</button>
+            </div>
+          </div>
+
+          <div class="wt-empty" id="wtEmpty" data-i18n="wallet.empty">No wallet loaded. Create a new one or import a recovery phrase to see your addresses.</div>
+
+          <div class="wt-addr" id="wtAddrs" hidden>
+            <div class="wt-addr-row">
+              <div class="wt-chain"><span class="name">Ethereum / EVM</span><span class="path" id="wtEvmPath">m/44'/60'/0'/0/0</span></div>
+              <div class="val"><code id="wtEvmAddr">—</code><button class="wt-copy" id="wtEvmCopy" type="button" data-i18n="common.copy">Copy</button></div>
+            </div>
+            <div class="wt-addr-row">
+              <div class="wt-chain"><span class="name">Solana</span><span class="path" id="wtSolPath">m/44'/501'/0'/0'</span></div>
+              <div class="val"><code id="wtSolAddr">—</code><button class="wt-copy" id="wtSolCopy" type="button" data-i18n="common.copy">Copy</button></div>
+            </div>
+          </div>
+
+          <div class="wt-status" id="wtStatus" role="status" aria-live="polite"></div>
+
+          <div class="wt-disclaimer" id="wtDisclaimer">
+            This wallet runs entirely in your browser. SafeSwap never sees your phrase or private keys.
+            Clearing site data or closing this tab discards an in-memory wallet — keep your written phrase.
+          </div>
+        </div>
+
+        <!-- flavours of open-source wallets -->
+        <div class="wt-card">
+          <h3 id="wtFlavoursTitle" data-i18n="wallet.flavours.title">Flavours of open-source wallets</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 8px" data-i18n="wallet.flavours.lede">Prefer a full-featured wallet? These open-source projects interoperate with the same standards SafeSwap uses.</p>
+          <ul class="wt-flavours" id="wtFlavours"></ul>
+          <p class="wt-note" id="wtFlavoursNote" data-i18n="wallet.flavours.note">Interop only: SafeSwap is not affiliated with these projects and does not endorse them. Listed because they speak the same open standards (BIP-39 / BIP-32, EIP-191/4361). Verify any wallet yourself before trusting it with funds.</p>
+        </div>
+      </div>
+    </section>
+  </div><!-- /panel-wallet -->
 </main>
 
 <footer>
@@ -1032,7 +1205,341 @@
   });
 </script>
 
-<!-- App shell: tabs (Swap | History | Settings), login (SIWE), settings, i18n.
+<!-- kcolbchain wallet — Wallet tab wiring.
+     Trusted core (web/lib/wallet/core.js) + chain adapters (evm, solana) live in
+     their own partition; this UNTRUSTED UI script only drives the panel and reads
+     back PUBLIC values (addresses, mnemonic the user just asked to create). Private
+     keys never leave the core. The whole block degrades gracefully: if the wallet
+     core / adapters / flavours haven't landed yet, the tab shows a clear notice and
+     nothing else on the page breaks. -->
+<script type="module">
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  // ---- soft-load the trusted core, the chain primitives, and the flavours ----
+  // All four are sibling-owned files under web/lib/wallet/. We import them with
+  // RELATIVE paths (the @noble/@scure bare specifiers in those modules resolve via
+  // the import map above). Each import is optional at load time: if a file is
+  // missing the tab shows a clear notice and the rest of the page keeps working.
+  async function softImport(spec) {
+    try { return await import(spec); }
+    catch (e) {
+      console.info("[SafeSwap wallet] optional module not present: " + spec + " — " + (e && e.message));
+      return null;
+    }
+  }
+
+  const [coreMod, evmMod, solMod, flavMod] = await Promise.all([
+    softImport("./lib/wallet/core.js"),
+    softImport("./lib/wallet/evm.js"),
+    softImport("./lib/wallet/solana.js"),
+    softImport("./lib/wallet/flavours.js"),
+  ]);
+
+  // =========================================================================
+  // FLAVOURS MENU — render regardless of whether the core loaded.
+  // flavours.js publishes OSS_WALLETS + INTEROP_ONLY (each {name,license,
+  // chains[],url,note}) and allFlavours() which merges them with an `oss` flag.
+  // The interop-only note in the panel stays as the documented disclaimer.
+  // =========================================================================
+  renderFlavours(flavMod);
+
+  function flavourList(mod) {
+    if (!mod) return null;
+    if (typeof mod.allFlavours === "function") return mod.allFlavours();
+    if (mod.default && typeof mod.default.allFlavours === "function") return mod.default.allFlavours();
+    const oss = (mod.OSS_WALLETS || (mod.default && mod.default.OSS_WALLETS) || []).map((w) => ({ ...w, oss: true }));
+    const interop = (mod.INTEROP_ONLY || (mod.default && mod.default.INTEROP_ONLY) || []).map((w) => ({ ...w }));
+    const merged = oss.concat(interop);
+    return merged.length ? merged : null;
+  }
+
+  function renderFlavours(mod) {
+    const ul = $("wtFlavours");
+    if (!ul) return;
+    ul.innerHTML = "";
+    const list = flavourList(mod);
+    if (!list || !list.length) {
+      const li = document.createElement("li");
+      li.className = "wt-flavour";
+      const d = document.createElement("span");
+      d.className = "desc";
+      d.textContent = "Wallet flavours unavailable (web/lib/wallet/flavours.js not loaded).";
+      li.appendChild(d);
+      ul.appendChild(li);
+      return;
+    }
+    for (const f of list) {
+      const li = document.createElement("li");
+      li.className = "wt-flavour";
+
+      const ttl = document.createElement("span");
+      ttl.className = "ttl";
+      ttl.textContent = f.name || "Wallet";
+      li.appendChild(ttl);
+
+      if (f.url) {
+        const a = document.createElement("a");
+        a.className = "lnk";
+        a.href = f.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "open ↗";
+        li.appendChild(a);
+      } else {
+        const b = document.createElement("span");
+        b.className = "badge";
+        b.textContent = f.oss === false ? "interop" : (f.license || "oss");
+        li.appendChild(b);
+      }
+
+      // meta line: OSS/interop + license + chains, then the project's own note.
+      const meta = [];
+      meta.push(f.oss === false ? "interop-only" : "open source");
+      if (f.license) meta.push(f.license);
+      if (Array.isArray(f.chains) && f.chains.length) meta.push(f.chains.join(" · "));
+      const d = document.createElement("span");
+      d.className = "desc";
+      d.textContent = meta.join("  —  ") + (f.note ? "  —  " + f.note : "");
+      li.appendChild(d);
+
+      ul.appendChild(li);
+    }
+  }
+
+  // =========================================================================
+  // TRUSTED CORE + CHAIN ADAPTERS
+  // core.js exposes fromMnemonic / generateMnemonic / isHdAvailable and a shared
+  // `registry`. The evm.js / solana.js modules ship the dep-free primitives
+  // (RLP/EIP-55/EIP-1559 ; base58/transfer-message) plus their audited signers.
+  // The UNTRUSTED UI builds the thin ChainAdapter glue and registers it on the
+  // shared registry — the registry's contract is:
+  //     { derivationPath(index)?, getAddress(privKey, pubKey),
+  //       signTransaction(privKey, tx, pubKey), signMessage(privKey, msg, pubKey) }
+  // =========================================================================
+  const status = $("wtStatus");
+  function say(msg, kind) {
+    if (!status) return;
+    status.textContent = msg || "";
+    status.className = "wt-status" + (kind ? " " + kind : "");
+  }
+  async function copy(text, btn) {
+    if (!text || text === "—") return;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (btn) { const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = o; }, 1200); }
+    } catch (e) { say("Copy failed — select the text manually.", "err"); }
+  }
+
+  // Build + register the two adapters on the core's shared registry.
+  function registerAdapters(core, evm, sol) {
+    const reg = core && core.registry;
+    if (!reg || typeof reg.register !== "function") return false;
+
+    // ---- EVM adapter: keccak/EIP-55 address from the BIP-32 pubkey ----
+    if (evm && typeof evm.addressFromPublicKey === "function" && !reg.get("evm")) {
+      reg.register("evm", {
+        name: "evm",
+        derivationPath: (index) => "m/44'/60'/0'/0/" + (index | 0),
+        // getAddress(privKey, pubKey) — pubKey is the 33-byte compressed BIP-32 key.
+        async getAddress(_privKey, pubKey) { return evm.addressFromPublicKey(pubKey); },
+        // sign an EIP-1559 tx; evm.sign(txFields, privKeyHex) -> { rawHex, ... }
+        async signTransaction(privKey, tx) {
+          return evm.sign(tx, evm.bytesToHex(privKey));
+        },
+      });
+    }
+
+    // ---- Solana adapter: ed25519 pubkey from the SLIP-10 seed -> base58 ----
+    if (sol && typeof sol.address === "function" && !reg.get("solana")) {
+      reg.register("solana", {
+        name: "solana",
+        derivationPath: (index) => "m/44'/501'/" + (index | 0) + "'/0'",
+        // privKey is the 32-byte ed25519 seed produced by SLIP-10 derivation.
+        async getAddress(privKey /* , _pubKey */) {
+          const pub = await ed25519PublicKey(privKey);
+          return sol.address(pub);
+        },
+        // sign(messageBytes, secretKey) -> 64-byte signature
+        async signTransaction(privKey, message) { return sol.sign(message, privKey); },
+        async signMessage(privKey, message) { return sol.sign(message, privKey); },
+      });
+    }
+    return true;
+  }
+
+  // Derive the ed25519 public key for a 32-byte seed. Prefer Web Crypto (audited,
+  // no extra import); fall back to @noble/ed25519. Used only to DISPLAY the
+  // Solana address — the private seed stays inside this call.
+  async function ed25519PublicKey(seed32) {
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (subtle) {
+      try {
+        const pkcs8 = pkcs8FromEd25519Seed(seed32);
+        // Import the seed as a private key, then read the matching public key
+        // from its JWK (the `x` member). NOTE: exportKey("raw", ...) only works
+        // for PUBLIC keys, so we go via JWK to get the 32-byte public key out.
+        const key = await subtle.importKey("pkcs8", pkcs8, { name: "Ed25519" }, true, ["sign"]);
+        const jwk = await subtle.exportKey("jwk", key);
+        if (jwk && jwk.x) return base64urlToBytes(jwk.x);
+      } catch (e) { /* fall through to noble */ }
+    }
+    const ed = await import("@noble/ed25519").catch(() => null);
+    if (ed) {
+      if (typeof ed.getPublicKeyAsync === "function") return await ed.getPublicKeyAsync(seed32);
+      if (typeof ed.getPublicKey === "function") return await ed.getPublicKey(seed32);
+    }
+    throw new Error("no Ed25519 implementation available to derive the Solana address");
+  }
+  // Minimal PKCS#8 wrapper for a raw 32-byte Ed25519 seed (RFC 8410).
+  function pkcs8FromEd25519Seed(seed) {
+    const prefix = new Uint8Array([
+      0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70,
+      0x04, 0x22, 0x04, 0x20,
+    ]);
+    const out = new Uint8Array(prefix.length + 32);
+    out.set(prefix, 0);
+    out.set(seed, prefix.length);
+    return out;
+  }
+  function base64urlToBytes(b64) {
+    let s = String(b64).replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  // ---- wire up the core ----
+  const hasCore = coreMod && typeof coreMod.fromMnemonic === "function" && typeof coreMod.generateMnemonic === "function";
+  let registered = false;
+  if (hasCore) {
+    try { registered = registerAdapters(coreMod, evmMod, solMod); }
+    catch (e) { console.info("[SafeSwap wallet] adapter registration failed: " + (e && e.message)); }
+  }
+
+  // wallet handle (from fromMnemonic) + the phrase we just generated (UI-only).
+  let wallet = null;
+
+  if (!hasCore) {
+    $("wtCreate").disabled = true;
+    $("wtImportToggle").disabled = true;
+    say("Wallet core not loaded (web/lib/wallet/core.js). Run signing tests with: cd web && npm i && node lib/wallet/*.test.mjs", "");
+  } else {
+    const ok = await coreMod.isHdAvailable().catch(() => false);
+    if (!ok) {
+      // The dep-free keystore/registry are present, but HD needs @scure.
+      $("wtCreate").disabled = true;
+      $("wtImportToggle").disabled = true;
+      say("HD libs not installed. Run: cd web && npm i  (then reload). Tests: node lib/wallet/*.test.mjs", "");
+    }
+    // Reflect registered chains in the address-row labels.
+    if (registered && coreMod.registry) {
+      const evmA = coreMod.registry.get("evm");
+      const solA = coreMod.registry.get("solana");
+      if (evmA && typeof evmA.derivationPath === "function") $("wtEvmPath").textContent = evmA.derivationPath(0);
+      if (solA && typeof solA.derivationPath === "function") $("wtSolPath").textContent = solA.derivationPath(0);
+    }
+  }
+
+  async function refreshAddresses() {
+    if (!wallet) { return false; }
+    let evm = null, sol = null;
+    try { evm = await wallet.getAddress("evm"); } catch (e) { /* adapter absent */ }
+    try { sol = await wallet.getAddress("solana"); } catch (e) { /* adapter absent */ }
+    $("wtEvmAddr").textContent = evm || "—";
+    $("wtSolAddr").textContent = sol || "—";
+    const loaded = !!(evm || sol);
+    $("wtAddrs").hidden = !loaded;
+    $("wtEmpty").hidden = loaded;
+    $("wtForget").hidden = !loaded;
+    return loaded;
+  }
+
+  function showMnemonic(phrase) {
+    const wrap = $("wtMnemonicReveal");
+    const words = $("wtWords");
+    if (!wrap || !words) return;
+    words.innerHTML = "";
+    String(phrase).trim().split(/\s+/).forEach((w, i) => {
+      const cell = document.createElement("div");
+      cell.className = "wt-word";
+      const idx = document.createElement("b");
+      idx.textContent = (i + 1).toString().padStart(2, "0");
+      cell.appendChild(idx);
+      cell.appendChild(document.createTextNode(w));
+      words.appendChild(cell);
+    });
+    wrap.classList.add("show");
+    $("wtCopyMnemonic").onclick = () => copy(phrase, $("wtCopyMnemonic"));
+  }
+  function hideMnemonic() {
+    const wrap = $("wtMnemonicReveal");
+    if (wrap) { wrap.classList.remove("show"); $("wtWords").innerHTML = ""; }
+  }
+
+  // ---- UI events ----------------------------------------------------------
+  $("wtCreate").addEventListener("click", async () => {
+    if (!hasCore) return;
+    say("");
+    try {
+      const phrase = await coreMod.generateMnemonic(128); // 12 words
+      wallet = await coreMod.fromMnemonic(phrase);
+      showMnemonic(phrase);
+      const ok = await refreshAddresses();
+      say(ok ? "New wallet created. Write down your phrase." : "Wallet created.", "ok");
+      $("wtImport").hidden = true;
+    } catch (e) { say("Could not create wallet: " + (e && e.message), "err"); }
+  });
+
+  $("wtImportToggle").addEventListener("click", () => {
+    const box = $("wtImport");
+    box.hidden = !box.hidden;
+    if (!box.hidden) { hideMnemonic(); $("wtMnemonicInput").focus(); say(""); }
+  });
+  $("wtImportCancel").addEventListener("click", () => { $("wtImport").hidden = true; $("wtMnemonicInput").value = ""; });
+
+  $("wtImportGo").addEventListener("click", async () => {
+    if (!hasCore) return;
+    const phrase = $("wtMnemonicInput").value.trim().replace(/\s+/g, " ");
+    if (!phrase) { say("Enter a recovery phrase.", "err"); return; }
+    say("");
+    try {
+      // core.fromMnemonic validates the BIP-39 checksum and throws on a bad phrase.
+      wallet = await coreMod.fromMnemonic(phrase);
+      hideMnemonic();
+      const ok = await refreshAddresses();
+      if (ok) {
+        $("wtImport").hidden = true;
+        $("wtMnemonicInput").value = "";
+        say("Wallet imported.", "ok");
+      } else {
+        say("Imported, but no address derived — are the chain adapters loaded?", "err");
+      }
+    } catch (e) { say("Import failed: " + (e && e.message), "err"); }
+  });
+
+  $("wtHideMnemonic").addEventListener("click", hideMnemonic);
+
+  $("wtForget").addEventListener("click", () => {
+    // Drop the in-memory handle so no derived state lingers in this UI session.
+    wallet = null;
+    hideMnemonic();
+    $("wtEvmAddr").textContent = "—";
+    $("wtSolAddr").textContent = "—";
+    $("wtAddrs").hidden = true;
+    $("wtEmpty").hidden = false;
+    $("wtForget").hidden = true;
+    $("wtMnemonicInput").value = "";
+    say("Wallet forgotten.", "");
+  });
+
+  $("wtEvmCopy").addEventListener("click", () => copy($("wtEvmAddr").textContent, $("wtEvmCopy")));
+  $("wtSolCopy").addEventListener("click", () => copy($("wtSolAddr").textContent, $("wtSolCopy")));
+</script>
+
+<!-- App shell: tabs (Swap | History | Settings | Wallet), login (SIWE), settings, i18n.
      Plain ES module; degrades gracefully when web/lib/* modules are absent. -->
 <script type="module" src="./app.js"></script>
 </body>

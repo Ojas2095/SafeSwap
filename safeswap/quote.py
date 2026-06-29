@@ -1,7 +1,16 @@
-"""Quote — expected output, rate, and fee. v0 uses a static price map; v1 wires `quoter`."""
+"""Quote — expected output, rate, and fee. v0 uses a static price map; v1 wires `quoter`.
+
+Prices are sourced from the `assets` registry — the single source of truth for
+the asset universe. `DEFAULT_PRICES` is the legacy five-token map, derived from
+the registry so the two never drift; its keys and values match v0 exactly
+(ETH=3400, WBTC=96000, USDC/USDT/DAI=1.0), keeping every existing test green.
+"""
 from dataclasses import dataclass
 
-DEFAULT_PRICES = {"ETH": 3400.0, "WBTC": 96000.0, "USDC": 1.0, "USDT": 1.0, "DAI": 1.0}
+from . import assets
+
+# Legacy price map, sourced from the registry. Same five tokens, same values.
+DEFAULT_PRICES = assets.default_prices()
 
 
 @dataclass

@@ -369,7 +369,7 @@ function renderSettings() {
 
   const lang = $("setLocale");
   if (lang) {
-    const codes = safe(() => i18n.available(), ["en"]) || ["en"];
+    const codes = ["en", "es"];
     if (lang.dataset.filled !== codes.join(",")) {
       lang.innerHTML = "";
       codes.forEach((code) => {
@@ -431,9 +431,12 @@ function initSettings() {
 
   const lang = $("setLocale");
   if (lang) {
-    lang.addEventListener("change", () => {
+    lang.addEventListener("change", async () => {
       const code = lang.value;
       safe(() => settings.set({ locale: code }));
+      if (code !== "en" && i18n.loadLocale) {
+        try { await i18n.loadLocale(code); } catch (e) {}
+      }
       safe(() => i18n.setLocale(code));
       applyI18n(document);
       // Re-render dynamic, non-data-i18n strings.
@@ -499,9 +502,12 @@ function initSwapBridge() {
 // ===========================================================================
 // BOOT
 // ===========================================================================
-function boot() {
+async function boot() {
   const cur = safe(() => settings.get(), SHIMS.settings.get());
   applyTheme(cur.theme);
+  if (cur.locale && cur.locale !== "en" && i18n.loadLocale) {
+    try { await i18n.loadLocale(cur.locale); } catch (e) {}
+  }
   safe(() => i18n.setLocale(cur.locale));
   applyI18n(document);
 

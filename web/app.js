@@ -329,11 +329,11 @@ function fmtAmt(n, token) {
 
 function relTime(ts) {
   if (!ts) return "";
-  const d = Date.now() - ts;
-  if (d < 60000) return "just now";
-  if (d < 3600000) return Math.floor(d / 60000) + "m ago";
-  if (d < 86400000) return Math.floor(d / 3600000) + "h ago";
-  return Math.floor(d / 86400000) + "d ago";
+  const locale = safe(() => i18n.getLocale(), "en");
+  const d = new Date(ts);
+  return new Intl.DateTimeFormat(locale, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+  }).format(d);
 }
 
 function initHistory() {
@@ -438,6 +438,7 @@ function initSettings() {
       applyI18n(document);
       // Re-render dynamic, non-data-i18n strings.
       renderHistory();
+      if (window.SafeSwapQuoteRender) window.SafeSwapQuoteRender();
       if (window.SafeSwapAuthRender) window.SafeSwapAuthRender();
     });
   }
@@ -504,6 +505,7 @@ function boot() {
   applyTheme(cur.theme);
   safe(() => i18n.setLocale(cur.locale));
   applyI18n(document);
+  if (window.SafeSwapQuoteRender) window.SafeSwapQuoteRender();
 
   initSwapBridge();
   initTabs();

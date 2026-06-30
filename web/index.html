@@ -630,11 +630,19 @@
     var usd = a * pf;
     var fee = usd * 0.001; // 0.1% across both legs
     var out = (usd - fee) / pt;
-    amtTo.value = a > 0 ? out.toLocaleString(undefined, { maximumFractionDigits: out < 10 ? 6 : 2 }) : "";
-    $("qRate").textContent = "1 " + tokFrom.value + " ≈ " + (pf / pt).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + tokTo.value;
-    $("qFee").textContent = a > 0 ? "$" + fee.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
+    var i18n = window.__app && window.__app._modules && window.__app._modules.i18n;
+    if (i18n && i18n.formatAmount) {
+      amtTo.value = a > 0 ? i18n.formatAmount(out, tokTo.value) : "";
+      $("qRate").textContent = "1 " + tokFrom.value + " ≈ " + i18n.formatAmount(pf / pt, tokTo.value) + " " + tokTo.value;
+      $("qFee").textContent = a > 0 ? i18n.formatCurrency(fee) : "—";
+    } else {
+      amtTo.value = a > 0 ? out.toLocaleString(undefined, { maximumFractionDigits: out < 10 ? 6 : 2 }) : "";
+      $("qRate").textContent = "1 " + tokFrom.value + " ≈ " + (pf / pt).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + tokTo.value;
+      $("qFee").textContent = a > 0 ? "$" + fee.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
+    }
     $("routeNote").textContent = chainFrom.value + " → " + chainTo.value;
   }
+  window.SafeSwapQuoteRender = quote;
   ["input", "change"].forEach(function (e) {
     [amtFrom, chainFrom, tokFrom, chainTo, tokTo].forEach(function (el) { el.addEventListener(e, quote); });
   });

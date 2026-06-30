@@ -308,10 +308,12 @@ await ok("shortAddr shortens long 0x addresses, passes short ones through", () =
   assert.equal(__app.shortAddr(null), "");
 });
 
-await ok("relTime gives human deltas", () => {
-  assert.equal(__app.relTime(Date.now()), "just now");
-  assert.equal(__app.relTime(Date.now() - 5 * 60000), "5m ago");
-  assert.equal(__app.relTime(Date.now() - 3 * 3600000), "3h ago");
+await ok("relTime formats absolute dates using Intl.DateTimeFormat", () => {
+  const ts = Date.now();
+  const expected = new Intl.DateTimeFormat("en", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+  }).format(new Date(ts));
+  assert.equal(__app.relTime(ts), expected);
   assert.equal(__app.relTime(0), "");
 });
 

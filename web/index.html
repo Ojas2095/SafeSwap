@@ -744,8 +744,38 @@
     // Stays optional — the swap works with no wallet (account omitted).
     try {
       var acct = window.SafeSwapWallet && window.SafeSwapWallet.getAccount();
-      if (acct) body.account = acct;
-    } catch (e) { /* no wallet module — ignore */ }
+      if (acct) {
+        body.account = acct;
+        var typedData = {
+          domain: { name: "SafeSwap", version: "1" },
+          types: {
+            SwapIntent: [
+              { name: "fromChain", type: "string" },
+              { name: "toChain", type: "string" },
+              { name: "fromToken", type: "string" },
+              { name: "toToken", type: "string" },
+              { name: "amount", type: "string" }
+            ]
+          },
+          primaryType: "SwapIntent",
+          message: {
+            fromChain: body.from_chain,
+            toChain: body.to_chain,
+            fromToken: body.from_token,
+            toToken: body.to_token,
+            amount: String(body.amount)
+          }
+        };
+        body.signature = await window.SafeSwapWallet.signIntent(typedData);
+      }
+    } catch (e) {
+      if (e.message && e.message.includes("User rejected")) {
+        busy = false; btn.disabled = false;
+        console.info("[SafeSwap] swap cancelled: user rejected signature");
+        return;
+      }
+      /* else ignore missing wallet module */ 
+    }
     var data = null;
     try {
       var res = await fetch("/api/swap", { method: "POST",
@@ -897,7 +927,7 @@
 <!-- Module #7: connect any wallet (EIP-6963 discovery + connect + sign).
      Plain ES module, no bundler. Degrades gracefully with no wallet present. -->
 <script type="module">
-  import wallet, { discoverProviders, watchProviders, shortenAddress, connectWalletConnect } from "./wallet.js";
+  import wallet, { discoverProviders, watchProviders, shortenAddress, connectWalletConnect, walletConnectStatus } from "./wallet.js";
 
   // Expose the shared handle so the swap flow (inline script above) can read
   // window.SafeSwapWallet.getAccount() when building its POST body.
@@ -971,18 +1001,19 @@
       menu.appendChild(item);
     });
 
-    // WalletConnect entry — placeholder; surfaces the documented TODO cleanly.
+    // WalletConnect entry
     var wc = document.createElement("button");
     wc.type = "button";
     wc.className = "wallet-item";
     wc.setAttribute("role", "menuitem");
     var wcl = document.createElement("span");
     wcl.className = "wc";
-    wcl.textContent = "WalletConnect (coming soon)";
+    var wcStatus = walletConnectStatus(window);
+    wcl.textContent = wcStatus.label;
     wc.appendChild(wcl);
     wc.addEventListener("click", function () {
       connectWalletConnect().catch(function (e) {
-        wcl.textContent = "WalletConnect — not wired yet";
+        if (!wcStatus.available) wcl.textContent = wcStatus.reason;
         console.info("[SafeSwap] " + e.message);
       });
     });

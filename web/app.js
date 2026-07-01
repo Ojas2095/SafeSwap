@@ -117,6 +117,10 @@ const ALL_CHAINS = ["Ethereum", "Base", "Arbitrum", "Optimism", "Polygon", "Sola
 // ---- i18n -----------------------------------------------------------------
 // Translate every [data-i18n] node's text and [data-i18n-attr] attributes.
 function applyI18n(root = document) {
+  const currentLocale = safe(() => i18n.getLocale(), "en");
+  const isRtl = ["ar", "he", "fa", "ur"].includes(currentLocale);
+  document.documentElement.dir = isRtl ? "rtl" : "ltr";
+
   root.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     const out = safe(() => i18n.t(key), key);

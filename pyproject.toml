@@ -18,8 +18,8 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
-# Pure stdlib — zero runtime dependencies.
-dependencies = []
+# Added eth-account to support EIP-712 intent signature validation.
+dependencies = ["eth-account>=0.8.0"]
 
 [project.urls]
 Homepage = "https://github.com/kcolbchain/SafeSwap"

@@ -147,6 +147,55 @@ def make_handler():
                     self._send_json(200, {"quote": MARKET.plan(intent).quote.to_dict()})
                 elif path == "/api/swap":
                     intent, d = self._read_intent()
+                    
+                    # EIP-712 Validation
+                    account = d.get("account")
+                    signature = d.get("signature")
+                    if account and signature:
+                        deadline = d.get("deadline", 0)
+                        if time.time() > float(deadline):
+                            self._send_json(400, {"error": "Signature deadline has expired."})
+                            return
+                        
+                        try:
+                            from eth_account.messages import encode_typed_data
+                            from eth_account import Account
+                            
+                            typed_data = {
+                                "domain": {"name": "SafeSwap", "version": "1"},
+                                "types": {
+                                    "EIP712Domain": [
+                                        {"name": "name", "type": "string"},
+                                        {"name": "version", "type": "string"}
+                                    ],
+                                    "SwapIntent": [
+                                        {"name": "fromChain", "type": "string"},
+                                        {"name": "toChain", "type": "string"},
+                                        {"name": "fromToken", "type": "string"},
+                                        {"name": "toToken", "type": "string"},
+                                        {"name": "amount", "type": "string"},
+                                        {"name": "deadline", "type": "uint256"}
+                                    ]
+                                },
+                                "primaryType": "SwapIntent",
+                                "message": {
+                                    "fromChain": d.get("from_chain"),
+                                    "toChain": d.get("to_chain"),
+                                    "fromToken": d.get("from_token"),
+                                    "toToken": d.get("to_token"),
+                                    "amount": str(d.get("amount")),
+                                    "deadline": int(deadline)
+                                }
+                            }
+                            msg = encode_typed_data(full_message=typed_data)
+                            recovered = Account.recover_message(msg, signature=signature)
+                            if recovered.lower() != account.lower():
+                                self._send_json(401, {"error": "Invalid signature"})
+                                return
+                        except Exception as exc:
+                            self._send_json(400, {"error": f"Signature error: {exc}"})
+                            return
+
                     # process_swap plans, settles, AND records into the
                     # module-level Solver that backs GET /api/history.
                     out = process_swap(intent, unsafe=(d.get("demo") == "unsafe"))

@@ -36,8 +36,8 @@ def test_pyproject_project_metadata():
 
 def test_pyproject_has_no_runtime_dependencies():
     p = _pyproject()["project"]
-    # absent or empty — either way, zero runtime deps
-    assert p.get("dependencies", []) == []
+    # Only the required crypto module is allowed
+    assert p.get("dependencies", []) == ["eth-account>=0.8.0"]
 
 
 def test_pyproject_uses_hatchling_build_backend():

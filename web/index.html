@@ -746,6 +746,7 @@
       var acct = window.SafeSwapWallet && window.SafeSwapWallet.getAccount();
       if (acct) {
         body.account = acct;
+        body.deadline = Math.floor(Date.now() / 1000) + 3600; // 1 hour deadline
         var typedData = {
           domain: { name: "SafeSwap", version: "1" },
           types: {
@@ -754,7 +755,8 @@
               { name: "toChain", type: "string" },
               { name: "fromToken", type: "string" },
               { name: "toToken", type: "string" },
-              { name: "amount", type: "string" }
+              { name: "amount", type: "string" },
+              { name: "deadline", type: "uint256" }
             ]
           },
           primaryType: "SwapIntent",
@@ -763,7 +765,8 @@
             toChain: body.to_chain,
             fromToken: body.from_token,
             toToken: body.to_token,
-            amount: String(body.amount)
+            amount: String(body.amount),
+            deadline: body.deadline
           }
         };
         body.signature = await window.SafeSwapWallet.signIntent(typedData);

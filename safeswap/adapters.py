@@ -44,6 +44,8 @@ from .quote import DEFAULT_PRICES
 # *requires* them — a missing path just means "fall back to Mock".
 _DEFAULT_QUOTER_PATH = "/Users/tatin/Desktop/PATTY-KCOLBCHAIN/QUOTER"
 _DEFAULT_DEPEG_PATH = "/Users/tatin/Desktop/PATTY-KCOLBCHAIN/OTHER/depeg-monitor/src"
+_DEFAULT_RESOLVER_PATH = "/Users/tatin/Desktop/PATTY-KCOLBCHAIN/resolver"
+_DEFAULT_SWITCHBOARD_PATH = "/Users/tatin/Desktop/PATTY-KCOLBCHAIN/switchboard"
 
 
 def _candidate_paths(env_var: str, default: str) -> list[str]:
@@ -218,19 +220,95 @@ class DepegMonitorFeed:
         return abs(price - self.peg) / self.peg
 
 
+# --- RouteProvider adapter: resolver ----------------------------------------
+
+class ResolverRouteProvider:
+    """``RouteProvider`` backed by the ``resolver`` package.
+    
+    Real path: imports ``resolver.routing.RouteResolver`` and queries whether
+    the requested intent can be routed off the public mempool.
+    
+    Fallback: on any ``ImportError`` it delegates to ``MockRouteProvider`` from
+    ``safeswap.clients``, which unconditionally returns True (v0 behavior).
+    """
+    
+    def __init__(self, resolver_path: Optional[str] = None):
+        self.is_live = False
+        self.backend = "mock"
+        self._resolver = None
+        self._fallback = MockRouteProvider()
+
+        paths = _candidate_paths("SAFESWAP_RESOLVER_PATH",
+                                 resolver_path or _DEFAULT_RESOLVER_PATH)
+
+        def _build():
+            from resolver.routing import RouteResolver  # type: ignore
+            return RouteResolver()
+
+        try:
+            self._resolver = _with_paths_on_syspath(paths, _build)
+            self.is_live = True
+            self.backend = "resolver:routing.RouteResolver"
+        except ImportError:
+            self._resolver = None
+
+    def is_private(self, intent) -> bool:
+        if self._resolver is None:
+            return self._fallback.is_private(intent)
+        return self._resolver.is_private(intent)
+
+
+# --- EscrowStatus adapter: switchboard ------------------------------------
+
+class SwitchboardEscrowStatus:
+    """``EscrowStatus`` backed by the ``switchboard`` package.
+    
+    Real path: imports ``switchboard.registry.EscrowRegistry`` to check if a
+    given chain supports the required atomic settlement primitives.
+    
+    Fallback: on any ``ImportError`` it delegates to ``MockEscrowStatus`` from
+    ``safeswap.clients``, which uses a static set of supported chains.
+    """
+    
+    def __init__(self, supported_chains=None, switchboard_path: Optional[str] = None):
+        self.is_live = False
+        self.backend = "mock"
+        self._switchboard = None
+        self._fallback = MockEscrowStatus(supported_chains)
+
+        paths = _candidate_paths("SAFESWAP_SWITCHBOARD_PATH",
+                                 switchboard_path or _DEFAULT_SWITCHBOARD_PATH)
+
+        def _build():
+            from switchboard.registry import EscrowRegistry  # type: ignore
+            return EscrowRegistry()
+
+        try:
+            self._switchboard = _with_paths_on_syspath(paths, _build)
+            self.is_live = True
+            self.backend = "switchboard:registry.EscrowRegistry"
+        except ImportError:
+            self._switchboard = None
+
+    def supports(self, chain: str) -> bool:
+        if self._switchboard is None:
+            return self._fallback.supports(chain)
+        return self._switchboard.supports(chain)
+
+
 # --- factory --------------------------------------------------------------
 
 def make_live_clients(prices: Optional[dict] = None,
                       supported_chains=None,
                       quoter_path: Optional[str] = None,
-                      depeg_path: Optional[str] = None) -> dict:
+                      depeg_path: Optional[str] = None,
+                      resolver_path: Optional[str] = None,
+                      switchboard_path: Optional[str] = None) -> dict:
     """Build a ``clients`` dict for ``SafeSwap(clients=...)`` from real adapters.
 
-    ``price`` and ``depeg`` are the live adapters (QUOTER and depeg-monitor),
-    each self-healing to its ``Mock*`` when the org package isn't importable.
-    ``route`` and ``escrow`` have no org package supplied for this integration,
-    so they remain the ``Mock*`` set (every route private, the default
-    escrow-capable chain set) — clearly noted below.
+    ``price``, ``depeg``, ``route``, and ``escrow`` are the live adapters
+    (QUOTER, depeg-monitor, resolver, switchboard), each self-healing to its
+    ``Mock*`` when the org package isn't importable.
 
     The returned dict carries a non-client ``"notes"`` key describing what bound
     real vs. mock; ``SafeSwap`` only reads ``price``/``depeg``/``route``/``escrow``
@@ -238,14 +316,14 @@ def make_live_clients(prices: Optional[dict] = None,
     """
     price = QuoterPriceFeed(prices=prices, quoter_path=quoter_path)
     depeg = DepegMonitorFeed(depeg_path=depeg_path)
-    route = MockRouteProvider()
-    escrow = MockEscrowStatus(supported_chains)
+    route = ResolverRouteProvider(resolver_path=resolver_path)
+    escrow = SwitchboardEscrowStatus(supported_chains=supported_chains, switchboard_path=switchboard_path)
 
     notes = {
         "price": ("LIVE " if price.is_live else "MOCK ") + price.backend,
         "depeg": ("LIVE " if depeg.is_live else "MOCK ") + depeg.backend,
-        "route": "MOCK safeswap.clients.MockRouteProvider (no org route provider supplied)",
-        "escrow": "MOCK safeswap.clients.MockEscrowStatus (no org escrow registry supplied)",
+        "route": ("LIVE " if route.is_live else "MOCK ") + route.backend,
+        "escrow": ("LIVE " if escrow.is_live else "MOCK ") + escrow.backend,
     }
     return {
         "price": price,

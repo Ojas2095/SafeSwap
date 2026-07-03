@@ -18,6 +18,8 @@ from safeswap import SafeSwap, SwapIntent
 from safeswap.adapters import (
     DepegMonitorFeed,
     QuoterPriceFeed,
+    ResolverRouteProvider,
+    SwitchboardEscrowStatus,
     make_live_clients,
 )
 from safeswap.clients import (
@@ -168,6 +170,33 @@ def test_offpeg_injected_depeg_blocks_the_swap():
     assert plan.gates[-1].name == "depeg" and plan.gates[-1].passed is False
 
 
+# --- route adapter: conformance + value behavior --------------------------
+
+def test_resolver_route_provider_is_protocol_conformant():
+    assert isinstance(ResolverRouteProvider(), RouteProvider)
+
+
+def test_resolver_route_provider_falls_back_to_mock_when_path_is_bogus():
+    rp = ResolverRouteProvider(resolver_path="/nonexistent/safeswap-resolver-xyz")
+    assert isinstance(rp, RouteProvider)
+    # Mock fallback => all routes are private (True)
+    assert rp.is_private(intent()) is True
+
+
+# --- escrow adapter: conformance + value behavior -------------------------
+
+def test_switchboard_escrow_status_is_protocol_conformant():
+    assert isinstance(SwitchboardEscrowStatus(), EscrowStatus)
+
+
+def test_switchboard_escrow_status_falls_back_to_mock_when_path_is_bogus():
+    es = SwitchboardEscrowStatus(switchboard_path="/nonexistent/safeswap-switchboard-xyz")
+    assert isinstance(es, EscrowStatus)
+    # Mock fallback => supports DEFAULT_CHAINS, so Ethereum is supported, Dogecoin is not
+    assert es.supports("Ethereum") is True
+    assert es.supports("Dogecoin") is False
+
+
 # --- fallback-to-mock when a package is absent ----------------------------
 
 def test_quoter_falls_back_to_mock_when_path_is_bogus():
@@ -192,9 +221,13 @@ def test_import_safe_with_no_packages(monkeypatch):
     # constructing the adapters and the client set must never raise.
     monkeypatch.setenv("SAFESWAP_QUOTER_PATH", "/nonexistent/q")
     monkeypatch.setenv("SAFESWAP_DEPEG_PATH", "/nonexistent/d")
+    monkeypatch.setenv("SAFESWAP_RESOLVER_PATH", "/nonexistent/r")
+    monkeypatch.setenv("SAFESWAP_SWITCHBOARD_PATH", "/nonexistent/s")
     clients = make_live_clients()
     assert isinstance(clients["price"], PriceFeed)
     assert isinstance(clients["depeg"], DepegFeed)
+    assert isinstance(clients["route"], RouteProvider)
+    assert isinstance(clients["escrow"], EscrowStatus)
 
 
 # --- smoke test against the REAL packages, when importable ----------------
@@ -228,3 +261,23 @@ def test_real_depeg_smoke_if_available():
     # APIs are unreachable from this host — never raise).
     dev = feed.deviation("USDC")
     assert dev >= 0.0
+
+
+def test_real_resolver_smoke_if_available():
+    rp = ResolverRouteProvider()
+    if not rp.is_live:
+        pytest.skip("resolver not importable in this environment")
+    assert rp.backend.startswith("resolver")
+    # check that is_private does not raise
+    res = rp.is_private(intent())
+    assert isinstance(res, bool)
+
+
+def test_real_switchboard_smoke_if_available():
+    es = SwitchboardEscrowStatus()
+    if not es.is_live:
+        pytest.skip("switchboard not importable in this environment")
+    assert es.backend.startswith("switchboard")
+    # check that supports does not raise
+    res = es.supports("Ethereum")
+    assert isinstance(res, bool)
